@@ -1,0 +1,72 @@
+{
+  "name": "dsh-kdbx",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness KeePass KDBX vault: read, edit and manage local KDBX databases from the KDBX panel and agent tools.",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/",
+    "locale/",
+    "assets/eff_large_wordlist.txt",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "icon": "./icon.svg",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "keepass",
+    "kdbx",
+    "password-manager"
+  ],
+  "author": "shaowenchen",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.22.2",
+    "dsh": "^0.3.0-rc.4"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "^3.20.1"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "scripts": {
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "build": "npm run build:vendor && npm run build:client",
+    "test": "node --test --test-force-exit test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@deepseek-ai/schemastery": "^3.20.1",
+    "@xmldom/xmldom": "0.9.12",
+    "esbuild": "0.28.2",
+    "kdbxweb": "2.1.1",
+    "react": "19.3.1"
+  }
+}

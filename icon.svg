@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="KDBX vault">
+  <defs>
+    <linearGradient id="bg" x1="14" y1="8" x2="114" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2f6fed"/>
+      <stop offset="1" stop-color="#0f9d8a"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="64" y1="20" x2="64" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".06"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bg)"/>
+  <path d="M64 22 98 35v29c0 20-14 35-34 43-20-8-34-23-34-43V35Z" fill="url(#shine)" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="54" cy="65" r="10" fill="none" stroke="#ffffff" stroke-width="6"/>
+  <path d="m62 73 24-24M75 60l6 6M82 53l6 6M71 54l-6 6" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+</svg>

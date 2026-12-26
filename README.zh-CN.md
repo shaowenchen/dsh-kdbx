@@ -1,0 +1,173 @@
+# DeepSeek Harness KDBX 密码库
+
+![KDBX 图标](icon.svg)
+
+在 DeepSeek Harness 中读取、编辑和管理本地 KeePass KDBX 数据库。插件在左侧边栏新增“**密码库**”入口，并注册 `kdbx_vault`、`kdbx` 两个代理工具。
+
+## 效果
+
+### 插件
+
+在 DSH 里管理本地 KeePass 密码库。
+
+在面板中解锁 `.kdbx` 文件后，可以查看、搜索和编辑条目，也能直接生成 TOTP 和密码。
+
+![KDBX 密码库面板](docs/images/dsh-kdbx-plugin.png)
+
+## 功能
+
+- **密码库**：解锁已有 `.kdbx` 或新建 KDBX 4 数据库；支持主密码、密钥文件或两者同时使用；生成随机密钥文件；修改主密码/密钥文件；手动锁定与空闲自动锁定。
+- **文件选择**：从运行浏览器的设备选择文件，因此 DSH Host 在另一台机器上也能正常使用。桌面 Chromium 可通过文件句柄把保存写回原文件；移动端和其他浏览器使用系统文件选择器，并通过“保存到设备”显式下载。全程无需手动输入路径。
+- **最近使用的数据库**：解锁界面保留一小段打开过的密码库列表，显示数据库名称、文件名和上次打开时间，参考 KeePassXC 的最近数据库列表。桌面 Chromium 会记住文件句柄，点击最近项可直接重新读取；没有持久句柄的浏览器或句柄失效时，点击后会要求重新选择文件。最近记录不保存主密码，也不保存 KDBX 内容。
+- **KDBX 格式**：KDBX 3.1 / 4；AES-KDF、Argon2d、Argon2id；AES-256-CBC、ChaCha20；GZip。新建 KDBX 4 默认使用 Argon2id（64 MiB、3 轮）。
+- **条目**：标题、用户名、密码、URL、备注、任意自定义字段（受保护或明文）、标签、标准图标、自定义图标、前景/背景色、URL 覆盖、到期时间、Auto-Type 配置、质量检查标记和自定义数据。
+- **分组**：嵌套分组、重命名/编辑、移动、移入回收站、恢复、根分组保护。
+- **历史版本**：内容变化时自动生成快照，可查看并恢复。
+- **附件**：添加、覆盖、下载、删除；可作为受保护二进制保存。
+- **TOTP**：`otpauth://totp/...`、KeeOtp 的 `TOTP Seed` / `TOTP Settings`、KeePass 原生 `TimeOtp-*` 字段（SHA1/SHA256/SHA512、6–10 位）。
+- **回收站**：删除/恢复条目与分组、永久删除、清空回收站、数据库缺少回收站时创建。
+- **搜索**：大小写不敏感，匹配非受保护字段值、字段名和标签；范围为当前选中的分组及其子分组（选“所有条目”时为所有非回收站条目）。选中回收站后可搜索回收站内容。永远不会搜索受保护字段值（包括密码）。
+- **密码生成器**：可选字符类别的随机密码，以及 EFF 大词表口令短语模式。
+- **数据库维护**：清理历史/未使用附件/自定义图标、切换 KDBX 版本和 KDF、KeePass 合并、从设备文件重新载入。
+- **代理工具**：读写/搜索密码库、按需返回掩码或明文、生成 TOTP 和密码、管理附件与历史版本。
+
+## 环境要求
+
+- DeepSeek Harness `0.3.0-rc.4` 或兼容的 `0.3.x`。
+- Node.js 支持 `crypto.argon2`（Node 24.22.2+），用于 KDBX 4 的 Argon2。
+- 使用“密码库”面板需要 Web profile；只要 profile 有工具注册表，Host 工具也可单独使用。
+
+## 安装
+
+在 **Plugins → Add plugin** 中把本目录作为本地 bundle 安装。通过 DSH API 时，把绝对目录传给 `plugin_manager` 的 `install_bundle`。
+
+[`cordis.patch.yml`](cordis.patch.yml) 会插入 `dsh-kdbx` 行并注册：
+
+- 浏览器面板使用的已认证 `/api/dsh.kdbx` 路由；
+- `kdbx_vault` 和 `kdbx` 工具；
+- 通过 `dsh.client` 注册的侧边栏入口与主面板。
+
+运行时不需要安装 npm 依赖：`kdbxweb` 及其依赖已打包在 `lib/vendor/kdbxweb.mjs`。唯一 peer 依赖是 DSH 提供的 `@deepseek-ai/schemastery`。
+
+## 使用面板
+
+在左侧边栏打开 **密码库**。
+
+1. 点击“打开 KDBX 文件”从运行浏览器的设备选择 `.kdbx` 文件，然后输入主密码，按需选择密钥文件，点击“解锁”。文件字节会上传到 DSH Host 的私有临时工作副本；在你保存之前，原文件不会被修改。打开或创建过的数据库会出现在“最近使用的数据库”面板中，点击即可重新选择并输入密码，也可以点关闭按钮移除记录。
+2. 或点击“新建密码库”，填写数据库名称，在桌面 Chromium 上可按需选择保存位置，再设置主密码并选择或生成密钥文件。没有可写句柄时，创建后会提示下载新文件；生成的密钥文件会通过保存提示或你选择的密钥文件句柄单独保存。
+3. 浏览器上传的会话只在 Host 内存中保留主密码，不提供“记住主密码”选项，因为锁定会删除临时副本。“记住主密码（供代理工具解锁）”仍适用于通过工具/API 打开的 Host 路径密码库。解锁界面也会说明当前代理权限：是否可读取受保护内容、修改密码库、直接传入主密码。
+4. 浏览分组树、搜索条目，选择条目或分组。注意：**“新建条目”和“新建分组”会立即创建并保存占位内容**，输入后的修改需要点“保存条目”/“保存分组”；附件上传和历史恢复也会立即保存。标题栏的“保存”按钮会优先保存当前有未保存修改的条目/分组编辑器，否则保存密码库层面的修改。
+5. “数据库设置”可修改主密码/密钥文件、切换格式/KDF、清理、回收站操作、从设备文件重新载入、删除已记住的代理凭据，以及合并另一个本地数据库。密钥文件和合并来源都从当前设备选择。修改主密码/密钥文件时，如果新因子可用会同步更新已记住的代理凭据，否则会删除它；重载和合并会重置当前编辑器视图，避免旧草稿覆盖新内容。
+
+桌面 Chromium 通过 File System Access API 把保存直接写回所选文件。移动浏览器、Firefox、Safari 等没有可写句柄的浏览器上，“保存”只更新 Host 临时副本，并在标题栏显示“保存到设备”按钮与横幅，直到你下载文件；“保存到设备”会下载最新的 `.kdbx` 副本，可在设备文件管理器中用它替换原文件。锁定尚未保存到设备的密码库时会先确认，因为临时副本会被删除。标题栏还会显示当前文件是已关联可写句柄，还是仅为浏览器临时副本。
+
+标题栏的“密码库列表”会打开“数据库与历史”窗口：上半部分列出当前已解锁的密码库，可直接切换；下半部分列出最近使用的数据库历史。选择已解锁的最近项会直接切换，否则会回到解锁页并预先选中该文件。“打开其他文件…”会回到解锁页，但不会锁定当前会话。
+
+对于 Host 路径密码库（例如由代理工具解锁的密码库），如果解锁后文件被外部修改，保存会被拒绝，面板会提供“强制保存”和重新载入。对于浏览器上传的密码库，“从设备文件重新载入”会重新读取本地文件（没有句柄时会再次要求选择文件），并丢弃内存中未保存的修改。锁定的浏览器会话和 Host 进程退出时会删除所有临时文件。
+
+面板默认为三栏（分组、条目、编辑器）；小于 900px 时变为列表/详情布局。小屏下通过条目列表顶部的下拉框选择分组；“编辑分组”会打开分组编辑器，条目编辑器和分组编辑器都提供“返回列表”。手机和平板上的文件选择使用操作系统自带的文件选择器；主要控件使用更大的触控区域，输入框避免 iOS 聚焦缩放。
+
+## 配置
+
+在 profile 的 `cordis.patch.yml` 中添加 `id: dsh-kdbx` 覆盖项：
+
+```yaml
+- id: dsh-kdbx
+  name: dsh-kdbx
+  config:
+    autoLockMinutes: 15
+    agentTools: true
+    allowAgentReveal: true
+    allowAgentMutations: true
+    allowPasswordInTools: false
+    allowedRoots:
+      - /home/me/vaults
+```
+
+| 字段 | 默认值 | 含义 |
+| --- | --- | --- |
+| `autoLockMinutes` | `15` | 空闲多少分钟后锁定；`0` 关闭。有未保存修改时会先尝试保存。 |
+| `agentTools` | `true` | 注册 `kdbx_vault` 与 `kdbx` 工具。 |
+| `allowAgentReveal` | `true` | 允许代理工具在请求 `reveal: true` 时返回受保护字段值和附件内容。 |
+| `allowAgentMutations` | `true` | 允许代理工具新建/编辑/删除密码库内容。 |
+| `allowPasswordInTools` | `false` | 允许工具参数直接携带主密码。保持关闭可避免主密码进入会话日志。 |
+| `allowedRoots` | `[]` | 工具/API 使用的 Host KDBX 与密钥文件路径的可选目录白名单；为空表示允许用户或工具选择任意路径。 |
+| `maxAttachmentBytes` | `26214400`（25 MiB） | 附件大小上限。 |
+| `maxFileBytes` | `268435456`（256 MiB） | 读取 KDBX 文件的大小上限。 |
+| `maxUploadBytes` | `67108864`（64 MiB） | 浏览器上传本地 KDBX 文件时允许的大小上限。请求体使用 base64 JSON，因此实际请求更大。 |
+| `maxOpenVaults` | `8` | Host 内存中同时保持解锁的密码库数量上限。 |
+| `maxKdfMemoryMiB` | `1024` | 接受 KDBX 文件请求的 Argon2 内存上限（MiB）。可按需提高以打开内存开销较大的密码库。 |
+| `maxKdfIterations` | `100` | 接受 KDBX 文件请求的 Argon2 迭代次数上限。 |
+| `maxAesKdfRounds` | `100000000` | 接受 KDBX 文件请求的 AES-KDF 轮数上限。 |
+
+## 代理工具
+
+在带 `ctx.tools` 的 profile 中，代理可使用两个工具。面板解锁的密码库可立即被工具使用。
+
+### `kdbx_vault`
+
+动作：`status`、`unlock`、`create`、`lock`、`save`、`reload`、`info`、`change_credentials`、`set_version`、`set_kdf`、`cleanup`、`merge`、`generate_keyfile`、`forget_credential`。
+
+解锁方式按推荐顺序：
+
+1. 让用户在“密码库”面板中解锁。
+2. 使用 `passwordEnv` 指向存放主密码的环境变量。
+3. 使用面板中记住的凭据（未传密码时自动使用）。
+4. 仅当 `allowPasswordInTools: true` 时才接受 `password` / `newPassword` 参数。
+
+`change_credentials`、`set_version`、`set_kdf`、`cleanup`、`merge` 会立即保存文件；`save` 可用于显式重试和 `force` 强制保存。
+
+### `kdbx`
+
+动作：`list_groups`、`list_entries`、`search`、`get_entry`、`create_entry`、`update_entry`、`move_entry`、`delete_entry`、`restore_entry`、`history`、`restore_history`、`create_group`、`update_group`、`delete_group`、`restore_group`、`empty_recycle_bin`、`create_recycle_bin`、`list_attachments`、`get_attachment`、`add_attachment`、`delete_attachment`、`totp`、`generate_password`、`list_icons`、`add_icon`。
+
+写操作会立即保存。`reveal: true` 返回受保护字段或附件内容（需要 `allowAgentReveal`）；否则受保护值返回 `null`，并带 `protected: true`、`hasValue`，附件内容会被拒绝。搜索范围为 `groupId` 及其子分组，省略时为所有非回收站条目，并且不会匹配受保护值。自定义字段需要受保护时，可同时使用 `protectedFields` 与 `fields`。
+
+## 安全模型
+
+- **面板中的主密码**只通过已认证的同源路由发给 DSH Host，只在解锁期间保存在 Host 内存中。浏览器上传的文件不会被记住；记住选项只适用于工具/API 打开的 Host 路径密码库。如果浏览器与 Host 不在同一台机器，请通过 HTTPS 访问 DSH。
+- **记住的凭据**以 `grant` 记录形式保存在 DSH 凭据库的 `dsh-kdbx/<vault-id>` 下，可在“数据库设置”中删除。记录包含主密码和/或密钥文件字节；修改凭据时若新因子已知会同步更新，否则会删除，避免代理继续使用过期凭据。
+- **自动锁定**在空闲超时后清除内存中的数据库和凭据哈希。有未保存修改时先尝试保存；如果保存失败（例如文件已被外部修改），密码库会保持解锁以免丢数据。面板存在未保存的条目/分组草稿时会保持解锁并显示明确提示；保存或放弃草稿后恢复空闲锁定。设为 `0` 关闭自动锁定。
+- **文件写入**使用同目录临时文件、`fsync`、rename/link 原子替换，权限 `600`。保存前比较文件指纹（mtime、大小、inode），外部修改会触发 `file-changed`，除非使用 `force`。读取/写入前会解析符号链接到目标文件。
+- **浏览器上传**会复制到 `$DSH_HOME/kdbx-sessions` 下的私有会话目录（权限 `700`），工作文件权限 `600`。锁定、空闲自动锁定和插件退出时会删除该目录。文件句柄保存在浏览器的 IndexedDB 中；不可用或权限被拒绝时，面板会退回到显式下载，直到重新选择文件。
+- **最近使用的数据库**只保存数据库名称、文件名、文件大小、上次打开时间和本地文件句柄引用（`localStorage` 与 IndexedDB）。不会保存主密码、密钥文件或 KDBX 内容。可在解锁界面逐条移除或清空。
+- **代理 reveal** 会把密码写进工具结果和会话日志，默认开启以便使用；可设 `allowAgentReveal: false` 关闭。`totp` 只返回派生的验证码，不返回种子。
+- **工具参数中的原始主密码**默认关闭，因为参数会进入会话日志。`passwordEnv` 可避免出现在参数中；本插件不会记录该环境变量的值。
+- **搜索**排除受保护字段值，避免搜索变成密码枚举通道；搜索范围限定在当前分组及其子分组，只有选中回收站时才能搜索回收站。
+- **KDF 开销限制**会在任何密钥派生之前从文件头检查，避免恶意或异常 KDBX 文件迫使 Host 分配无界的 Argon2 内存或消耗无界的 AES-KDF 轮数。如确有合法的昂贵密码库，可提高上述三个上限。
+
+## 支持格式与限制
+
+- 支持 KDBX 3.1 和 KDBX 4（4.0/4.1）；不支持 KeePass 1.x 的 `.kdb`。
+- 拒绝 KDBX 4 的 Argon2 v1.0（版本参数 `0x10`）；Node 的 crypto 实现的是现代 KeePass/KeePassXC 使用的 Argon2 v1.3（`0x13`）。
+- 不支持硬件挑战响应（YubiKey），工具也无法透传。
+- Auto-Type 配置可读取和保留，但插件不会向其他应用发送按键。
+- 浏览器上传的 KDBX 文件通过把字节复制到 Host 临时工作副本来跨机器使用；保存依赖浏览器的写回 API 或显式下载。代理工具仍可直接打开 Host 文件系统路径，并在浏览器密码库解锁期间操作同一个会话。
+- 附件通过本地同源路由以 base64 传输，大小受 `maxAttachmentBytes` 限制。
+- 面板每次列表请求最多加载 500 个条目；匹配更多时标题栏显示“显示 500 / N”，可通过搜索或分组缩小范围。
+- 工具/API 支持 KDBX 自定义图标；面板目前显示通用条目/分组图标，不逐一渲染所有 KeePass 图标编号。
+
+## 开发
+
+```sh
+npm install
+npm run build       # 重新打包 kdbxweb 与客户端
+npm test            # Node 测试套件
+```
+
+主要文件：
+
+- `lib/engine.js` — 基于 kdbxweb 的密码库操作（加密、条目、分组、附件、TOTP、历史、回收站、合并）。
+- `lib/vault-store.js` — 已解锁会话状态、文件 I/O、原子写入、自动锁定、凭据记录与校验。
+- `lib/api.js` — `/api/dsh.kdbx` 请求分发。
+- `lib/tools.js` — `kdbx_vault` 和 `kdbx` 工具定义。
+- `src/client.jsx`、`src/editors.jsx`、`src/ui.jsx`、`src/styles.js` — 面板界面。
+- `src/browser-files.js` — 浏览器文件选择器、File System Access 写回、会话与本地文件映射以及保存/下载协调。
+- `src/recents.js` — 最近数据库元数据、本地文件句柄持久化、去重与清理。
+- `scripts/build-vendor.mjs` — 将 `kdbxweb` 与 `@xmldom/xmldom` 0.9.12 打包。
+
+打包的 `kdbxweb` 使用新版 DOM parser 的 `onError` 回调，替代已移除的 `errorHandler` 对象。测试覆盖 KDBX 3.1 与 Argon2id 样本、RFC 6238 TOTP 向量、密码生成、条目/分组历史、附件、回收站、凭据修改、合并、Host API 与代理工具配置开关。如果机器安装了 `keepassxc-cli`，测试还会验证本插件创建的 KDBX 文件可被 KeePassXC 打开。
+
+## 许可证
+
+MIT。kdbxweb、xmldom、fflate 与 EFF 词表的第三方声明见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)。

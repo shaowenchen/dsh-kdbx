@@ -1,0 +1,25 @@
+# Bundle patch layer for dsh-kdbx: one Host plugin row that registers the
+# authenticated /api/dsh.kdbx route, the kdbx_vault and kdbx agent tools, and
+# serves the client half (sidebar "KDBX vault" entry + main panel).
+#
+# Config notes:
+# - autoLockMinutes: 0 disables idle locking.
+# - allowPasswordInTools defaults to false so master passwords do not enter
+#   session logs. Unlock in the panel, use passwordEnv, or remember a credential.
+# - allowedRoots is an optional allow-list for KDBX and key-file paths.
+# - maxUploadBytes limits local KDBX files uploaded by the browser panel
+#   (the panel sends base64 JSON to the Host temporary work copy).
+- insert:
+    - id: dsh-kdbx
+      name: dsh-kdbx
+      config:
+        autoLockMinutes: 15
+        agentTools: true
+        allowAgentReveal: true
+        allowAgentMutations: true
+        allowPasswordInTools: false
+        allowedRoots: []
+        maxUploadBytes: 67108864
+        maxKdfMemoryMiB: 1024
+        maxKdfIterations: 100
+        maxAesKdfRounds: 100000000
