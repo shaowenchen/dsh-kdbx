@@ -1,5 +1,7 @@
 # KDBX for DeepSeek Harness
 
+English | [简体中文](./README.zh-CN.md)
+
 ![KDBX icon](icon.svg)
 
 Read, edit and manage local KeePass KDBX databases from DeepSeek Harness. The

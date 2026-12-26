@@ -1,5 +1,7 @@
 # DeepSeek Harness KDBX 密码库
 
+[English](./README.md) | 简体中文
+
 ![KDBX 图标](icon.svg)
 
 在 DeepSeek Harness 中读取、编辑和管理本地 KeePass KDBX 数据库。插件在左侧边栏新增“**密码库**”入口，并注册 `kdbx_vault`、`kdbx` 两个代理工具。
