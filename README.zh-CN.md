@@ -35,7 +35,7 @@
 
 ## 环境要求
 
-- DeepSeek Harness `0.3.0-rc.4` 或兼容的 `0.3.x`。
+- DeepSeek Harness `0.3.0-rc.1` 至 `0.4.x`（`>=0.3.0-rc.1 <0.5.0`）。
 - Node.js 支持 `crypto.argon2`（Node 24.22.2+），用于 KDBX 4 的 Argon2。
 - 使用“密码库”面板需要 Web profile；只要 profile 有工具注册表，Host 工具也可单独使用。
 

@@ -62,7 +62,7 @@ Unlock a `.kdbx` file in the panel, then view, search, and edit entries. TOTP co
 
 ## Requirements
 
-- DeepSeek Harness `0.3.0-rc.4` or compatible `0.3.x`.
+- DeepSeek Harness `0.3.0-rc.1` through `0.4.x` (`>=0.3.0-rc.1 <0.5.0`).
 - Node.js with `crypto.argon2` support (Node 24.22.2+). The plugin uses Node's
   native Argon2 implementation for KDBX 4 files.
 - A Web profile for the **KDBX** panel. The Host tools work in profiles

@@ -12,7 +12,7 @@ test('package manifest declares a DSH bundle, client half and display resources'
   assert.equal(pkg.exports['.'], './lib/index.js')
   assert.equal(pkg.exports['./client'], './lib/client.js')
   assert.equal(pkg.exports['./icon'], './icon.svg')
-  assert.match(pkg.engines.dsh, /^\^0\.3\./)
+  assert.equal(pkg.engines.dsh, '>=0.3.0-rc.1 <0.5.0')
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh.client.platform, 'web')
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-renderer'))
