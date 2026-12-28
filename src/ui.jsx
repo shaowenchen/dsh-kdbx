@@ -149,6 +149,57 @@ const ICONS = {
     </>
   ),
   arrowUp: <path d="M12 19V5M6 11l6-6 6 6" {...STROKE} />,
+  arrowRight: <path d="M4 12h16M14 6l6 6-6 6" {...STROKE} />,
+  chevronUp: <path d="M6 15l6-6 6 6" {...STROKE} />,
+  edit: (
+    <>
+      <path d="M4 20h4l10-10-4-4L4 16Z" {...STROKE} />
+      <path d="m13 5 4 4" {...STROKE} />
+    </>
+  ),
+  external: (
+    <>
+      <path d="M14 4h6v6M20 4l-9 9" {...STROKE} />
+      <path d="M10 6H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" {...STROKE} />
+    </>
+  ),
+  check: <path d="m5 12 4 4L19 6" {...STROKE} />,
+  lines: <path d="M4 7h16M4 12h11M4 17h14" {...STROKE} />,
+  sparkles: (
+    <>
+      <path d="M12 3l1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7Z" {...STROKE} />
+      <path d="M18.5 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7Z" {...STROKE} />
+    </>
+  ),
+  lowercase: (
+    <text x="12" y="17.5" textAnchor="middle" fontSize="15" fontWeight="600" fill="currentColor">a</text>
+  ),
+  uppercase: (
+    <text x="12" y="17.5" textAnchor="middle" fontSize="15" fontWeight="600" fill="currentColor">A</text>
+  ),
+  digits: (
+    <text x="12" y="16.5" textAnchor="middle" fontSize="9" fontWeight="600" fill="currentColor">123</text>
+  ),
+  symbols: (
+    <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" {...STROKE} />
+  ),
+  ambiguous: (
+    <>
+      <circle cx="12" cy="12" r="9" {...STROKE} />
+      <path d="M7 7l10 10" {...STROKE} />
+    </>
+  ),
+  capitalize: (
+    <>
+      <text x="7" y="18" textAnchor="middle" fontSize="12" fontWeight="600" fill="currentColor">A</text>
+      <text x="16" y="18" textAnchor="middle" fontSize="12" fontWeight="500" fill="currentColor">a</text>
+    </>
+  ),
+  hash: (
+    <>
+      <path d="M5 9h14M5 15h14M9 4 7 20M17 4l-2 16" {...STROKE} />
+    </>
+  ),
 }
 
 export function Icon({ name, size = 16, className }) {
@@ -163,6 +214,61 @@ export function Icon({ name, size = 16, className }) {
     >
       {ICONS[name] || ICONS.key}
     </svg>
+  )
+}
+
+export function IconButton({
+  icon,
+  label,
+  size = 16,
+  className = '',
+  disabled = false,
+  onClick,
+  ...props
+}) {
+  return (
+    <button
+      type="button"
+      className={className ? `dsh-kdbx-icon-btn ${className}` : 'dsh-kdbx-icon-btn'}
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      {...props}
+    >
+      <Icon name={icon} size={size} />
+    </button>
+  )
+}
+
+export function IconToolButton({
+  icon,
+  label,
+  variant,
+  small = false,
+  busy = false,
+  disabled = false,
+  size = 16,
+  className = '',
+  children,
+  ...props
+}) {
+  const classes = ['dsh-kdbx-btn', 'dsh-kdbx-btn-icon']
+  if (variant) classes.push(`dsh-kdbx-btn-${variant}`)
+  if (small) classes.push('dsh-kdbx-btn-small')
+  if (className) classes.push(className)
+  return (
+    <button
+      type="button"
+      className={classes.join(' ')}
+      title={label}
+      aria-label={label}
+      disabled={disabled || busy}
+      {...props}
+    >
+      {busy ? <span className="dsh-kdbx-spinner" aria-hidden="true" /> : <Icon name={icon} size={size} />}
+      {children}
+    </button>
   )
 }
 
@@ -238,15 +344,7 @@ export function Modal({ title, children, footer, onClose, wide = false, tt }) {
       >
         <header className="dsh-kdbx-modal-header">
           <h2 id={titleId} className="dsh-kdbx-modal-title">{title}</h2>
-          <button
-            type="button"
-            className="dsh-kdbx-icon-btn"
-            aria-label={tt ? tt('modal.close') : 'Close'}
-            title={tt ? tt('modal.close') : 'Close'}
-            onClick={() => closeRef.current?.()}
-          >
-            <Icon name="close" size={16} />
-          </button>
+          <IconButton icon="close" label="Close" onClick={() => closeRef.current?.()} />
         </header>
         <div className="dsh-kdbx-modal-body">{children}</div>
         {footer ? <footer className="dsh-kdbx-modal-footer">{footer}</footer> : null}
@@ -271,12 +369,21 @@ export function ConfirmDialog({
       tt={tt}
       footer={(
         <>
-          <button type="button" className="dsh-kdbx-btn" data-autofocus onClick={onCancel}>
+          <button
+            type="button"
+            className="dsh-kdbx-btn"
+            title="Cancel"
+            aria-label="Cancel"
+            data-autofocus
+            onClick={onCancel}
+          >
             {tt('common.cancel')}
           </button>
           <button
             type="button"
             className={`dsh-kdbx-btn ${danger ? 'dsh-kdbx-btn-danger' : 'dsh-kdbx-btn-primary'}`}
+            title="Confirm"
+            aria-label="Confirm"
             onClick={onConfirm}
           >
             {confirmLabel || tt('common.confirm')}
@@ -360,6 +467,7 @@ export function FileChoice({
   onChoose,
   onClear,
   chooseLabel,
+  chooseTip = 'Choose file',
   hint,
   prominent = false,
   disabled = false,
@@ -376,20 +484,9 @@ export function FileChoice({
             <span title={detail || value}>{detail || value}</span>
           </div>
           <div className="dsh-kdbx-file-actions">
-            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" disabled={disabled} onClick={onChoose}>
-              {tt('common.change')}
-            </button>
+            <IconButton icon="edit" label="Change file" size={16} disabled={disabled} onClick={onChoose} />
             {onClear ? (
-              <button
-                type="button"
-                className="dsh-kdbx-icon-btn"
-                title={tt('common.remove')}
-                aria-label={tt('common.remove')}
-                disabled={disabled}
-                onClick={onClear}
-              >
-                <Icon name="close" size={14} />
-              </button>
+              <IconButton icon="close" label="Remove file" size={16} disabled={disabled} onClick={onClear} />
             ) : null}
           </div>
         </div>
@@ -397,11 +494,12 @@ export function FileChoice({
         <button
           type="button"
           className={`dsh-kdbx-file-choose${prominent ? ' dsh-kdbx-file-choose-prominent' : ''}`}
+          title={chooseTip}
+          aria-label={chooseTip}
           disabled={disabled}
           onClick={onChoose}
         >
-          <Icon name="folder" size={17} />
-          <span>{chooseLabel}</span>
+          <Icon name={prominent ? 'upload' : 'folder'} size={18} />
         </button>
       )}
       {hint ? <span className="dsh-kdbx-field-hint">{hint}</span> : null}
@@ -409,17 +507,19 @@ export function FileChoice({
   )
 }
 
-export function Switch({ checked, onChange, label, title }) {
+export function Switch({ checked, onChange, label, title, icon, className = '' }) {
+  const tip = title || label
   return (
-    <label className="dsh-kdbx-switch" title={title}>
+    <label className={className ? `dsh-kdbx-switch ${className}` : 'dsh-kdbx-switch'} title={tip}>
       <input
         type="checkbox"
         role="switch"
+        aria-label={tip}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />
       <span className="dsh-kdbx-switch-track" aria-hidden="true"><span /></span>
-      <span className="dsh-kdbx-switch-label">{label}</span>
+      {icon ? <Icon name={icon} size={18} /> : <span className="dsh-kdbx-switch-label">{label}</span>}
     </label>
   )
 }
