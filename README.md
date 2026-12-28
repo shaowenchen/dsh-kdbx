@@ -162,10 +162,11 @@ discards unsaved in-memory changes. Locked browser sessions and the end of the
 Host process remove all temporary files; files in `$DSH_HOME/kdbx-vaults`
 remain.
 
-The panel defaults to three columns (groups, entries, editor) and collapses to a
-list/detail layout below 900 px. On small screens, group selection uses a
-dropdown in the entry list; **Edit group** opens the group editor, and both the
-entry editor and the group editor have a back-to-list button. The file picker
+The unlocked vault uses two columns (entries, editor). Group selection uses the
+dropdown at the top of the entry list on every screen size; **Edit group** opens
+the group editor, and both the entry editor and the group editor have a
+back-to-list button. Below 900 px the panel collapses to a list/detail layout.
+The file picker
 on phones and tablets is the operating system's file chooser; primary controls
 use larger touch targets and inputs avoid iOS focus zoom.
 
