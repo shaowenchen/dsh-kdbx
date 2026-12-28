@@ -1875,7 +1875,10 @@ function KdbxApp({ tt, onBack }) {
                   <Icon name="back" size={16} />
                 </button>
               ) : null}
-              <span className="dsh-kdbx-topbar-brand" aria-hidden="true"><Icon name="shield" size={16} /></span>
+              <span className="dsh-kdbx-topbar-brand">
+                <span className="dsh-kdbx-topbar-logo" aria-hidden="true"><Icon name="shield" size={16} /></span>
+                <span className="dsh-kdbx-topbar-name">{tt('panel.title')}</span>
+              </span>
               <select
                 className="dsh-kdbx-vault-select"
                 aria-label={tt('files.selectPlaceholder')}
@@ -1891,7 +1894,10 @@ function KdbxApp({ tt, onBack }) {
             </div>
             <div className="dsh-kdbx-workspace-bar">
               <div className="dsh-kdbx-workspace-head">
-                <span className="dsh-kdbx-workspace-title">{tt('files.title')}</span>
+                <span className="dsh-kdbx-workspace-title">
+                  <Icon name="folder" size={13} />
+                  {tt('files.title')}
+                </span>
                 <span className="dsh-kdbx-workspace-path" title={workspaceRoot}>{workspaceRoot}</span>
                 <button
                   type="button"
