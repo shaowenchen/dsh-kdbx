@@ -31,9 +31,10 @@ Unlock a `.kdbx` file in the panel, then view, search, and edit entries. TOTP co
 - **Local Workspaces file list:** the single-page panel puts a vault dropdown at
   the top left for switching files. The right side reads `.kdbx` files from the
   local `~/Workspaces` directory (configurable through `workspacesRoot`) plus the
-  plugin vault directory, lets you upload `.kdbx` files into that local
-  directory, and removes entries from the list without deleting the files on
-  disk (removed entries can be restored on the page). The unlock form or
+  plugin vault directory, reads local Workspaces files in place, stores files
+  uploaded with **Upload file** in the plugin vault directory, and removes
+  entries from the list without deleting the files on disk (removed entries can
+  be restored on the page). The unlock form or
   group/entry manager is shown directly below; there is no separate unlock page
   or **Vaults & history** modal.
 - **File selection:** files are chosen from the device that runs the browser,
@@ -105,11 +106,10 @@ under `lib/vendor/kdbxweb.mjs`. The only peer dependency is
 Open **KDBX** in the left sidebar.
 
 1. Pick a `.kdbx` file from the dropdown at the top left (or use **Upload file**
-   on the right to upload a file from the browser's device into the local
-   Workspaces directory), enter the master password and, optionally, choose a
-   key file. Choose **Unlock**. Host-path vaults read and write the local file
-   directly; existing temporary browser files keep their write-back/download
-   behavior.
+   on the right to upload a file from the browser's device into the plugin vault
+   directory), enter the master password and, optionally, choose a key file.
+   Choose **Unlock**. Local Workspaces files are read in place; existing
+   temporary browser files keep their write-back/download behavior.
 2. Or choose **New vault**, set the database name, then set the password and
    choose or generate a key file. The new database and any selected/generated
    key file are stored on the DSH Host in `$DSH_HOME/kdbx-vaults`; nothing needs
@@ -197,7 +197,7 @@ Change these defaults with an `id: dsh-kdbx` override in the profile's
 | `allowAgentMutations` | `true` | Let agent tools create/edit/delete vault content. |
 | `allowPasswordInTools` | `false` | Accept raw master passwords as tool arguments. Keep off to avoid writing passwords into session logs. |
 | `allowedRoots` | `[]` | Optional directory allow-list for Host KDBX and key-file paths used by tools/API. Empty means any path chosen by the user or tools is allowed. |
-| `workspacesRoot` | `~/Workspaces` | Local directory scanned for `.kdbx` files; uploaded files are written here. A missing directory is skipped during scans and created on upload. |
+| `workspacesRoot` | `~/Workspaces` | Local directory scanned for `.kdbx` files; local files are read in place. Uploaded files and new vaults are stored in `$DSH_HOME/kdbx-vaults`. A missing directory is skipped during scans. |
 | `maxAttachmentBytes` | `26214400` (25 MiB) | Attachment size limit. |
 | `maxFileBytes` | `268435456` (256 MiB) | KDBX file size read limit. |
 | `maxUploadBytes` | `67108864` (64 MiB) | KDBX file size accepted when a browser uploads a local file. The body is base64-encoded JSON, so the actual request is larger. |

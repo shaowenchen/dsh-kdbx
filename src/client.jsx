@@ -1751,7 +1751,7 @@ function KdbxApp({ tt, onBack }) {
         return
       }
       const dataBase64 = await readFileBase64(selected.file)
-      const res = stripOk(await post('uploadWorkspaceVault', {
+      const res = stripOk(await post('uploadVault', {
         fileName: selected.fileName,
         dataBase64,
       }))

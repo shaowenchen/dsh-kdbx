@@ -396,18 +396,19 @@ test('workspaces listing, upload and key-file base64 unlock', async (t) => {
   assert.deepEqual(empty.files, [])
 
   const bytes = await hostVaultBytes(dir, 'master', ['Uploaded entry'])
-  const first = await store.uploadWorkspaceVault({
+  const first = await store.uploadVault({
     fileName: 'imported.kdbx',
     dataBase64: bytes.toString('base64'),
   })
   assert.equal(first.file.fileName, 'imported.kdbx')
   assert.equal(first.file.relative, 'imported.kdbx')
-  assert.equal(first.file.source, 'workspaces')
-  assert.ok(first.file.path.startsWith(workspacesRoot))
+  assert.equal(first.file.source, 'plugin')
+  assert.ok(first.file.path.startsWith(vaultRoot))
+  assert.equal(first.file.workspace, '')
   assert.equal((await stat(first.file.path)).mode & 0o777, 0o600)
   assert.deepEqual(await readFile(first.file.path), bytes)
 
-  const second = await store.uploadWorkspaceVault({
+  const second = await store.uploadVault({
     fileName: 'imported.kdbx',
     dataBase64: bytes.toString('base64'),
   })
@@ -417,7 +418,7 @@ test('workspaces listing, upload and key-file base64 unlock', async (t) => {
   await writeFile(join(workspacesRoot, 'ai', 'wps.kdbx'), bytes)
   await writeFile(join(workspacesRoot, 'notes.txt'), 'not a vault')
   await assert.rejects(
-    store.uploadWorkspaceVault({ fileName: 'bad.kdbx', dataBase64: Buffer.from('nope').toString('base64') }),
+    store.uploadVault({ fileName: 'bad.kdbx', dataBase64: Buffer.from('nope').toString('base64') }),
     (error) => error.code === 'not-kdbx',
   )
 
@@ -429,6 +430,8 @@ test('workspaces listing, upload and key-file base64 unlock', async (t) => {
   const nested = listed.files.find((file) => file.relative === 'ai/wps.kdbx')
   assert.equal(nested.workspace, 'ai')
   assert.equal(nested.source, 'workspaces')
+  const uploaded = listed.files.find((file) => file.relative === 'imported.kdbx')
+  assert.equal(uploaded.source, 'plugin')
 
   const keyedPath = join(workspacesRoot, 'keyed.kdbx')
   const keyPath = join(workspacesRoot, 'keyed.key')
@@ -463,4 +466,12 @@ test('workspaces listing, upload and key-file base64 unlock', async (t) => {
   assert.equal(apiListed.status, 200)
   assert.equal(apiListed.json.root, workspacesRoot)
   assert.ok(apiListed.json.files.some((file) => file.relative === 'keyed.kdbx'))
+  const apiUploaded = await apiCall(apiHandler, {
+    op: 'uploadVault',
+    fileName: 'api-upload.kdbx',
+    dataBase64: bytes.toString('base64'),
+  })
+  assert.equal(apiUploaded.status, 200)
+  assert.equal(apiUploaded.json.file.source, 'plugin')
+  assert.ok(apiUploaded.json.file.path.startsWith(vaultRoot))
 })
