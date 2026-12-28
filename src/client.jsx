@@ -1422,7 +1422,7 @@ function VaultWorkspace({
   )
 }
 
-function KdbxApp({ tt, onBack }) {
+function KdbxApp({ tt }) {
   const [booting, setBooting] = useState(true)
   const [bootError, setBootError] = useState('')
   const [config, setConfig] = useState({})
@@ -1864,17 +1864,6 @@ function KdbxApp({ tt, onBack }) {
         <header className="dsh-kdbx-topbar">
           <div className="dsh-kdbx-topbar-main">
             <div className="dsh-kdbx-topbar-left">
-              {onBack ? (
-                <button
-                  type="button"
-                  className="dsh-kdbx-icon-btn"
-                  title={tt('panel.back')}
-                  aria-label={tt('panel.back')}
-                  onClick={onBack}
-                >
-                  <Icon name="back" size={16} />
-                </button>
-              ) : null}
               <span className="dsh-kdbx-topbar-brand">
                 <span className="dsh-kdbx-topbar-logo" aria-hidden="true"><Icon name="shield" size={16} /></span>
                 <span className="dsh-kdbx-topbar-name">{tt('panel.title')}</span>
@@ -2047,28 +2036,12 @@ export function apply(ctx) {
     'dsh-kdbx: sidebar entry',
   )
 
-  let layout
-  try {
-    layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
-  } catch {
-    layout = undefined
-  }
-  const canGoBack = Boolean(layout && typeof layout.selectPanel === 'function')
-  const goBack = () => {
-    if (!canGoBack) return
-    try {
-      layout.selectPanel(null)
-    } catch {
-      // Conversation is always registered.
-    }
-  }
-
   ctx.effect(
     () => ctx.slots.inject('main', () => ctx.slots.register({
       name: 'main',
       key: 'dsh-kdbx',
       locale: NS,
-    }, () => <KdbxApp tt={tt} onBack={canGoBack ? goBack : undefined} />)),
+    }, () => <KdbxApp tt={tt} />)),
     'dsh-kdbx: main panel',
   )
 }
