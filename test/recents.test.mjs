@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clearRecents, loadRecents, recordRecent, removeRecent } from '../src/recents.js'
+import { clearRecents, loadRecents, recordRecent, removeRecent, updateRecentHostKeyFile } from '../src/recents.js'
 
 const storage = new Map()
 globalThis.window = {
@@ -62,5 +62,41 @@ test('recent databases keep at most ten entries', async () => {
   assert.equal(listed.length, 10)
   assert.equal(listed[0].fileName, 'vault-11.kdbx')
   assert.equal(listed[listed.length - 1].fileName, 'vault-2.kdbx')
+  await clearRecents()
+})
+
+test('host vault recents are tracked separately from browser files', async () => {
+  await clearRecents()
+  const host = await recordRecent({
+    fileName: 'personal.kdbx',
+    name: 'Personal',
+    size: 100,
+    hostPath: '/home/me/.dsh/kdbx-vaults/personal.kdbx',
+    hostKeyFile: '/home/me/.dsh/kdbx-vaults/personal.key',
+  })
+  assert.equal(host.hostPath, '/home/me/.dsh/kdbx-vaults/personal.kdbx')
+  assert.equal(host.hostKeyFile, '/home/me/.dsh/kdbx-vaults/personal.key')
+
+  const browser = await recordRecent({ fileName: 'personal.kdbx', name: 'Personal', size: 100 })
+  assert.notEqual(browser.id, host.id)
+  assert.equal(browser.hostPath, undefined)
+
+  const updatedHost = await recordRecent({
+    fileName: 'personal.kdbx',
+    name: 'Personal updated',
+    size: 101,
+    hostPath: host.hostPath,
+    hostKeyFile: null,
+  })
+  assert.equal(updatedHost.id, host.id)
+  assert.equal(updatedHost.hostKeyFile, null)
+
+  assert.equal(updateRecentHostKeyFile(host.hostPath, '/home/me/.dsh/kdbx-vaults/personal.key'), true)
+  const listed = await loadRecents()
+  const hostItem = listed.find((item) => item.id === host.id)
+  assert.equal(hostItem.hostKeyFile, '/home/me/.dsh/kdbx-vaults/personal.key')
+  assert.ok(listed.some((item) => item.id === browser.id && !item.hostPath))
+
+  assert.equal(updateRecentHostKeyFile('/missing.kdbx', '/missing.key'), false)
   await clearRecents()
 })

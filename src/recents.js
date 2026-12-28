@@ -21,12 +21,16 @@ function normalizeItem(item) {
   if (typeof item.fileName !== 'string' || !item.fileName.trim()) return null
   const lastOpenedAt = typeof item.lastOpenedAt === 'string' ? item.lastOpenedAt : null
   const size = Number(item.size)
+  const hostPath = typeof item.hostPath === 'string' && item.hostPath.trim() ? item.hostPath.trim() : null
+  const hostKeyFile = typeof item.hostKeyFile === 'string' && item.hostKeyFile.trim() ? item.hostKeyFile.trim() : null
   return {
     id: item.id,
     fileName: item.fileName,
     name: typeof item.name === 'string' ? item.name : '',
     size: Number.isFinite(size) && size >= 0 ? size : null,
     lastOpenedAt,
+    hostPath,
+    hostKeyFile,
   }
 }
 
@@ -136,23 +140,38 @@ export async function loadRecents() {
   const items = loadMeta()
   const withHandles = []
   for (const item of items) {
-    const handle = await getStoredHandle(item.id)
+    const handle = item.hostPath ? null : await getStoredHandle(item.id)
     withHandles.push({ ...item, handle: handle || null })
   }
   return withHandles
 }
 
-export async function recordRecent({ id: preferredId, fileName, name, size, handle } = {}) {
+export async function recordRecent({
+  id: preferredId,
+  fileName,
+  name,
+  size,
+  handle,
+  hostPath,
+  hostKeyFile,
+} = {}) {
   const displayName = typeof fileName === 'string' && fileName.trim() ? fileName.trim() : 'vault.kdbx'
+  const safeHostPath = typeof hostPath === 'string' && hostPath.trim() ? hostPath.trim() : null
+  const hasHostKeyFile = hostKeyFile !== undefined
+  const safeHostKeyFile = typeof hostKeyFile === 'string' && hostKeyFile.trim() ? hostKeyFile.trim() : null
   const items = [...loadMeta()]
   let existingIndex = -1
 
   if (typeof preferredId === 'string' && preferredId) {
     existingIndex = items.findIndex((item) => item.id === preferredId)
   }
+  if (existingIndex < 0 && safeHostPath) {
+    existingIndex = items.findIndex((item) => item.hostPath === safeHostPath)
+  }
   if (existingIndex < 0) {
     if (handle) {
       for (let index = 0; index < items.length; index += 1) {
+        if (items[index].hostPath) continue
         const stored = await getStoredHandle(items[index].id)
         if (!stored) continue
         try {
@@ -165,14 +184,14 @@ export async function recordRecent({ id: preferredId, fileName, name, size, hand
         }
       }
       if (existingIndex < 0) {
-        const byName = items.findIndex((item) => item.fileName === displayName)
+        const byName = items.findIndex((item) => !item.hostPath && item.fileName === displayName)
         if (byName >= 0) {
           const stored = await getStoredHandle(items[byName].id)
           if (!stored) existingIndex = byName
         }
       }
     } else {
-      existingIndex = items.findIndex((item) => item.fileName === displayName)
+      existingIndex = items.findIndex((item) => !item.hostPath && item.fileName === displayName)
     }
   }
 
@@ -193,6 +212,8 @@ export async function recordRecent({ id: preferredId, fileName, name, size, hand
     name: typeof name === 'string' ? name : '',
     size: Number.isFinite(numericSize) && numericSize >= 0 ? numericSize : null,
     lastOpenedAt: new Date().toISOString(),
+    ...(safeHostPath ? { hostPath: safeHostPath } : {}),
+    ...(safeHostPath && hasHostKeyFile ? { hostKeyFile: safeHostKeyFile } : {}),
   }
   items.unshift(item)
   const keep = items.slice(0, MAX_RECENTS)
@@ -201,6 +222,21 @@ export async function recordRecent({ id: preferredId, fileName, name, size, hand
   for (const old of dropped) await deleteStoredHandle(old.id)
   if (handle) await putStoredHandle(id, handle)
   return { ...item, handle: handle || null }
+}
+
+export function updateRecentHostKeyFile(hostPath, keyFile) {
+  const target = typeof hostPath === 'string' && hostPath.trim() ? hostPath.trim() : ''
+  if (!target) return false
+  const nextKeyFile = typeof keyFile === 'string' && keyFile.trim() ? keyFile.trim() : null
+  let changed = false
+  const items = loadMeta().map((item) => {
+    if (item.hostPath !== target) return item
+    if ((item.hostKeyFile || null) === nextKeyFile) return item
+    changed = true
+    return { ...item, hostKeyFile: nextKeyFile }
+  })
+  if (changed) saveMeta(items)
+  return changed
 }
 
 export async function removeRecent(id) {

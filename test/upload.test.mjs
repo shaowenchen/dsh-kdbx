@@ -8,15 +8,17 @@ import { VaultStore } from '../lib/vault-store.js'
 
 async function setup(t, config = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-kdbx-upload-'))
+  const vaultRoot = join(dir, 'vaults')
   const store = new VaultStore({
     config: { autoLockMinutes: 0, ...config },
     tempRoot: join(dir, 'sessions'),
+    vaultRoot,
   })
   t.after(async () => {
     await store.dispose()
     await rm(dir, { recursive: true, force: true })
   })
-  return { dir, store }
+  return { dir, store, vaultRoot }
 }
 
 async function apiCall(handler, body) {
@@ -33,6 +35,7 @@ async function hostVaultBytes(dir, password, entries) {
   const store = new VaultStore({
     config: { autoLockMinutes: 0 },
     tempRoot: join(dir, 'host-sessions'),
+    vaultRoot: join(dir, 'host-vaults'),
   })
   try {
     const session = await store.create({ path: file, name: 'Source', password })
@@ -97,61 +100,74 @@ test('uploaded vaults open, edit, export and remove temporary work files', async
   await assert.rejects(stat(info.path))
 })
 
-test('uploaded creation supports generated key files and credential rotation', async (t) => {
-  const { store } = await setup(t)
+test('uploaded creation persists browser-hosted vaults with key files and credential rotation', async (t) => {
+  const { store, vaultRoot } = await setup(t)
   const created = await store.createUploaded({
     fileName: 'new.kdbx',
     name: 'New uploaded',
     password: 'pw',
     generateKeyFile: true,
   })
-  assert.equal(created.session.temporary, true)
-  assert.equal(created.generatedKeyFile.fileName, 'new.key')
-  assert.ok(Buffer.from(created.generatedKeyFile.dataBase64, 'base64').length > 0)
+  const info = await store.info({ vault: created.session.id })
+  assert.equal(created.session.temporary, false)
+  assert.equal(info.temporary, false)
+  assert.equal(info.origin, 'browser')
+  assert.equal(info.managed, true)
+  assert.equal(info.fileName, 'new.kdbx')
+  assert.ok(info.path.startsWith(vaultRoot))
+  assert.equal((await stat(info.path)).mode & 0o777, 0o600)
+  assert.equal((await stat(vaultRoot)).mode & 0o777, 0o700)
+  assert.equal(created.keyFile.fileName, 'new.key')
+  assert.equal(info.keyFile.fileName, 'new.key')
+  assert.equal(info.keyFile.path, created.keyFile.path)
+  assert.ok(info.keyFile.path.startsWith(vaultRoot))
+  assert.equal((await stat(info.keyFile.path)).mode & 0o777, 0o600)
 
   const exported = await store.exportBytes({ vault: created.session.id })
-  const exportedPath = created.session.path
+  assert.equal(exported.temporary, false)
+  const vaultPath = info.path
+  const firstKeyPath = info.keyFile.path
   await store.lock({ vault: created.session.id })
-  await assert.rejects(stat(exportedPath))
+  // Managed vault and key files survive locking.
+  assert.equal((await stat(vaultPath)).mode & 0o777, 0o600)
+  assert.equal((await stat(firstKeyPath)).mode & 0o777, 0o600)
 
-  const reopened = await store.openUploaded({
-    fileName: 'new.kdbx',
-    dataBase64: exported.dataBase64,
-    password: 'pw',
-    keyFileBase64: created.generatedKeyFile.dataBase64,
-  })
   await assert.rejects(
-    store.openUploaded({
-      fileName: 'wrong-key.kdbx',
-      dataBase64: exported.dataBase64,
-      password: 'pw',
-    }),
+    store.unlock({ path: vaultPath, password: 'nope', keyFile: firstKeyPath, allowSaved: false }),
     (error) => error.code === 'invalid-credentials',
   )
+  const reopened = await store.unlock({
+    path: vaultPath,
+    password: 'pw',
+    keyFile: firstKeyPath,
+    allowSaved: false,
+  })
+  const reopenedInfo = await store.info({ vault: reopened.id })
+  assert.equal(reopenedInfo.managed, true)
+  assert.equal(reopenedInfo.keyFile.path, firstKeyPath)
 
   const rotated = await store.changeCredentials({
     vault: reopened.id,
     newPassword: 'newpw',
     generateKeyFile: true,
   })
-  assert.equal(rotated.generatedKeyFile.fileName, 'new.key')
-  const rotatedBytes = await store.exportBytes({ vault: reopened.id })
+  assert.equal(rotated.generatedKeyFile, undefined)
+  assert.ok(rotated.keyFile?.path)
+  assert.notEqual(rotated.keyFile.path, firstKeyPath)
+  await assert.rejects(stat(firstKeyPath))
+  const rotatedKeyPath = rotated.keyFile.path
+  const rotatedVaultPath = rotated.path
   await store.lock({ vault: reopened.id })
 
   await assert.rejects(
-    store.openUploaded({
-      fileName: 'new.kdbx',
-      dataBase64: rotatedBytes.dataBase64,
-      password: 'pw',
-      keyFileBase64: created.generatedKeyFile.dataBase64,
-    }),
+    store.unlock({ path: rotatedVaultPath, password: 'pw', keyFile: rotatedKeyPath, allowSaved: false }),
     (error) => error.code === 'invalid-credentials',
   )
-  const final = await store.openUploaded({
-    fileName: 'new.kdbx',
-    dataBase64: rotatedBytes.dataBase64,
+  const final = await store.unlock({
+    path: rotatedVaultPath,
     password: 'newpw',
-    keyFileBase64: rotated.generatedKeyFile.dataBase64,
+    keyFile: rotatedKeyPath,
+    allowSaved: false,
   })
   assert.equal((await store.info({ vault: final.id })).name, 'New uploaded')
 
@@ -161,20 +177,44 @@ test('uploaded creation supports generated key files and credential rotation', a
     keyFileBase64: Buffer.from('provided-key-file-bytes').toString('base64'),
   })
   assert.equal(withProvidedKey.generatedKeyFile, undefined)
-  const thirdBytes = await store.exportBytes({ vault: final.id })
+  assert.ok(withProvidedKey.keyFile?.path)
+  assert.ok(withProvidedKey.keyFile.path.startsWith(vaultRoot))
+  assert.notEqual(withProvidedKey.keyFile.path, rotatedKeyPath)
+  await assert.rejects(stat(rotatedKeyPath))
+  const providedKeyPath = withProvidedKey.keyFile.path
+  await store.lock({ vault: final.id })
+
   await assert.rejects(
-    store.openUploaded({
-      fileName: 'new.kdbx',
-      dataBase64: thirdBytes.dataBase64,
-      password: 'third',
-      keyFileBase64: rotated.generatedKeyFile.dataBase64,
-    }),
+    store.unlock({ path: rotatedVaultPath, password: 'newpw', keyFile: providedKeyPath, allowSaved: false }),
     (error) => error.code === 'invalid-credentials',
   )
+  const withProvided = await store.unlock({
+    path: rotatedVaultPath,
+    password: 'third',
+    keyFile: providedKeyPath,
+    allowSaved: false,
+  })
+  assert.equal(withProvided.path, rotatedVaultPath)
+
+  const removed = await store.changeCredentials({ vault: withProvided.id, removeKeyFile: true })
+  assert.equal(removed.keyFile, undefined)
+  await assert.rejects(stat(providedKeyPath))
+  await store.lock({ vault: withProvided.id })
+  const passwordOnly = await store.unlock({ path: rotatedVaultPath, password: 'third', allowSaved: false })
+  assert.equal(passwordOnly.path, rotatedVaultPath)
+
+  const withSelected = await store.createUploaded({
+    fileName: 'selected-key.kdbx',
+    password: 'pw',
+    keyFileBase64: Buffer.from('selected-key-bytes').toString('base64'),
+  })
+  const selectedInfo = await store.info({ vault: withSelected.session.id })
+  assert.ok(selectedInfo.keyFile?.path)
+  assert.equal((await readFile(selectedInfo.keyFile.path)).toString(), 'selected-key-bytes')
 })
 
 test('uploaded API operations merge, reload, validate size and return bytes', async (t) => {
-  const { dir, store } = await setup(t, { maxUploadBytes: 1024 * 1024 })
+  const { dir, store, vaultRoot } = await setup(t, { maxUploadBytes: 1024 * 1024 })
   const handler = createApiHandler(store)
   const base = await hostVaultBytes(dir, 'pw', ['Shared'])
 
@@ -187,7 +227,9 @@ test('uploaded API operations merge, reload, validate size and return bytes', as
   assert.equal(created.status, 200)
   assert.equal(created.json.created, true)
   const vaultId = created.json.id
-  assert.equal(created.json.temporary, true)
+  assert.equal(created.json.temporary, false)
+  assert.equal(created.json.managed, true)
+  assert.ok(created.json.path.startsWith(vaultRoot))
 
   const saved = await apiCall(handler, { op: 'save', vault: vaultId, includeData: true })
   assert.equal(saved.status, 200)
@@ -196,7 +238,7 @@ test('uploaded API operations merge, reload, validate size and return bytes', as
 
   const exported = await apiCall(handler, { op: 'exportBytes', vault: vaultId })
   assert.equal(exported.status, 200)
-  assert.equal(exported.json.temporary, true)
+  assert.equal(exported.json.temporary, false)
 
   const wrong = await apiCall(handler, {
     op: 'openUploaded',
@@ -268,7 +310,26 @@ test('uploaded API operations merge, reload, validate size and return bytes', as
   const status = await apiCall(handler, { op: 'status' })
   assert.equal(status.status, 200)
   assert.equal(status.json.config.maxUploadBytes, 1024 * 1024)
+  assert.equal(status.json.config.vaultDir, vaultRoot)
   assert.ok(status.json.vaults.some((item) => item.id === mergeId && item.temporary))
+})
+
+test('new browser-hosted vault names avoid overwriting existing vaults', async (t) => {
+  const { store, vaultRoot } = await setup(t)
+  const first = await store.createUploaded({ fileName: 'same.kdbx', password: 'pw', generateKeyFile: true })
+  const firstInfo = await store.info({ vault: first.session.id })
+  const second = await store.createUploaded({ fileName: 'same.kdbx', password: 'pw', generateKeyFile: true })
+  const secondInfo = await store.info({ vault: second.session.id })
+  assert.equal(firstInfo.fileName, 'same.kdbx')
+  assert.equal(secondInfo.fileName, 'same-2.kdbx')
+  assert.equal(secondInfo.keyFile.fileName, 'same-2.key')
+  assert.notEqual(secondInfo.path, firstInfo.path)
+  assert.ok(firstInfo.path.startsWith(vaultRoot))
+  assert.ok(secondInfo.path.startsWith(vaultRoot))
+  assert.equal((await stat(firstInfo.path)).isFile(), true)
+  assert.equal((await stat(secondInfo.path)).isFile(), true)
+  assert.equal((await stat(firstInfo.keyFile.path)).isFile(), true)
+  assert.equal((await stat(secondInfo.keyFile.path)).isFile(), true)
 })
 
 test('uploaded data respects the upload limit and temporary files are cleaned on auto-lock and dispose', async (t) => {
@@ -284,16 +345,18 @@ test('uploaded data respects the upload limit and temporary files are cleaned on
   assert.equal(tooLarge.status, 413)
   assert.equal(tooLarge.json.code, 'too-large')
 
+  const source = await hostVaultBytes(dir, 'pw')
   const largeConfigStore = new VaultStore({
     config: { autoLockMinutes: 0, maxUploadBytes: 1024 * 1024 },
     tempRoot: join(dir, 'sessions-large'),
+    vaultRoot: join(dir, 'vaults-large'),
   })
   t.after(() => largeConfigStore.dispose())
-  const created = await largeConfigStore.createUploaded({
+  const auto = await largeConfigStore.openUploaded({
     fileName: 'auto.kdbx',
+    dataBase64: source.toString('base64'),
     password: 'pw',
   })
-  const auto = created.session
   const autoPath = auto.path
   const tracked = largeConfigStore.sessions.get(auto.id)
   tracked.lastAccessAt = Date.now() - 2 * 60_000
@@ -302,14 +365,21 @@ test('uploaded data respects the upload limit and temporary files are cleaned on
   assert.equal(largeConfigStore.sessions.has(auto.id), false)
   await assert.rejects(stat(autoPath))
 
-  const disposed = await largeConfigStore.createUploaded({
+  const disposed = await largeConfigStore.openUploaded({
     fileName: 'dispose.kdbx',
+    dataBase64: source.toString('base64'),
     password: 'pw',
   })
+  const persistent = await largeConfigStore.createUploaded({
+    fileName: 'persist.kdbx',
+    password: 'pw',
+  })
+  const persistentPath = persistent.session.path
   const tempDir = largeConfigStore.tempDir
   assert.ok(tempDir)
   await largeConfigStore.dispose()
   assert.equal(largeConfigStore.tempDir, null)
-  await assert.rejects(stat(disposed.session.path))
+  await assert.rejects(stat(disposed.path))
   await assert.rejects(stat(tempDir))
+  assert.equal((await stat(persistentPath)).mode & 0o777, 0o600)
 })

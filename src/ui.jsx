@@ -471,6 +471,7 @@ export function FileChoice({
   hint,
   prominent = false,
   disabled = false,
+  readOnly = false,
 }) {
   const name = value ? String(value).split(/[\\/]/).pop() : ''
   return (
@@ -483,12 +484,14 @@ export function FileChoice({
             <strong title={name}>{name}</strong>
             <span title={detail || value}>{detail || value}</span>
           </div>
-          <div className="dsh-kdbx-file-actions">
-            <IconButton icon="edit" label="Change file" size={16} disabled={disabled} onClick={onChoose} />
-            {onClear ? (
-              <IconButton icon="close" label="Remove file" size={16} disabled={disabled} onClick={onClear} />
-            ) : null}
-          </div>
+          {readOnly ? null : (
+            <div className="dsh-kdbx-file-actions">
+              <IconButton icon="edit" label="Change file" size={16} disabled={disabled} onClick={onChoose} />
+              {onClear ? (
+                <IconButton icon="close" label="Remove file" size={16} disabled={disabled} onClick={onClear} />
+              ) : null}
+            </div>
+          )}
         </div>
       ) : (
         <button

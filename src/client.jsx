@@ -13,22 +13,18 @@ import {
   stripOk,
 } from './api.js'
 import {
-  canSaveWithHandle,
   downloadVaultCopy,
   forgetLocalFile,
   getLocalFile,
   openStoredHandle,
   pickLocalFile,
-  pickLocalSave,
   readFileBase64,
   registerLocalFile,
   reloadVaultFromLocal,
   saveToDevice,
   saveVault,
-  syncVaultAfterHostSave,
   updateLocalFile,
   useLocalFile,
-  writeHandle,
 } from './browser-files.js'
 import { clearRecents, forgetRecentHandle, loadRecents, recordRecent, removeRecent } from './recents.js'
 import { EntryEditor, GeneratorDialog, GroupDetails, VaultSettingsDialog } from './editors.jsx'
@@ -71,6 +67,12 @@ function useNarrowLayout() {
     return () => query.removeEventListener?.('change', onChange)
   }, [])
   return narrow
+}
+
+function fileNameOf(path) {
+  const value = String(path || '')
+  const index = Math.max(value.lastIndexOf('/'), value.lastIndexOf('\\'))
+  return index >= 0 ? value.slice(index + 1) : value
 }
 
 function TreeNode({ node, depth, selected, onSelect, collapsed, onToggle, tt }) {
@@ -132,8 +134,9 @@ function findOpenVaultForRecent(vaults, item) {
   if (!item || !Array.isArray(vaults)) return null
   return vaults.find((vault) => (
     vault
-    && vault.fileName === item.fileName
-    && (vault.name || '') === (item.name || '')
+    && (item.hostPath
+      ? vault.path === item.hostPath
+      : (vault.fileName === item.fileName && (vault.name || '') === (item.name || '')))
   )) || null
 }
 
@@ -174,12 +177,12 @@ function RecentRow({ tt, item, openVault, disabled, onOpen, onRemove }) {
       <button
         type="button"
         className="dsh-kdbx-recent-main"
-        title={item.fileName}
+        title={item.hostPath || item.fileName}
         disabled={disabled}
         onClick={onOpen}
       >
         <span className="dsh-kdbx-recent-icon" aria-hidden="true">
-          <Icon name={item.handle || openVault ? 'file' : 'upload'} size={17} />
+          <Icon name={item.handle || openVault || item.hostPath ? 'file' : 'upload'} size={17} />
         </span>
         <span className="dsh-kdbx-recent-info">
           <strong>{item.fileName}</strong>
@@ -188,7 +191,9 @@ function RecentRow({ tt, item, openVault, disabled, onOpen, onRemove }) {
             <span>{tt('recent.lastOpened', { time: formatDateTime(item.lastOpenedAt) || '—' })}</span>
             {openVault ? (
               <span className="dsh-kdbx-badge dsh-kdbx-badge-accent">{tt('switcher.unlocked')}</span>
-            ) : (!item.handle ? <span className="dsh-kdbx-badge">{tt('recent.pickAgain')}</span> : null)}
+            ) : (item.hostPath ? (
+              <span className="dsh-kdbx-badge">{tt('recent.hostVault')}</span>
+            ) : (!item.handle ? <span className="dsh-kdbx-badge">{tt('recent.pickAgain')}</span> : null))}
           </span>
         </span>
       </button>
@@ -210,20 +215,20 @@ function UnlockView({
   initialError,
   initialLocalFile,
   onInitialFileConsumed,
+  initialHostTarget,
+  onInitialHostConsumed,
   onOpened,
   onAdopt,
   onRefreshStatus,
   onBack,
-  onQueueDownload,
 }) {
   const [mode, setMode] = useState('unlock')
   const [localFile, setLocalFile] = useState(initialLocalFile || null)
+  const [hostTarget, setHostTarget] = useState(initialHostTarget || null)
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [name, setName] = useState('')
   const [keyFile, setKeyFile] = useState(null)
-  const [saveTarget, setSaveTarget] = useState(null)
-  const [keyTarget, setKeyTarget] = useState(null)
   const [generateKeyFile, setGenerateKeyFile] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(initialError || '')
@@ -231,8 +236,8 @@ function UnlockView({
   const [recents, setRecents] = useState([])
   const passwordRef = useRef(null)
   const [askConfirm, confirmDialog] = useConfirm(tt)
-  const canSaveHandle = canSaveWithHandle()
   const uploadLimit = Number(config && config.maxUploadBytes) || 0
+  const vaultDir = (config && config.vaultDir) || '~/.dsh/kdbx-vaults'
 
   useEffect(() => {
     if (!initialError) return
@@ -240,20 +245,30 @@ function UnlockView({
   }, [initialError])
 
   useEffect(() => {
-    if (localFile && mode === 'unlock') passwordRef.current?.focus()
-  }, [localFile, mode])
+    if ((localFile || hostTarget) && mode === 'unlock') passwordRef.current?.focus()
+  }, [localFile, hostTarget, mode])
 
   useEffect(() => {
     if (!initialLocalFile) return
     setMode('unlock')
     setLocalFile(initialLocalFile)
+    setHostTarget(null)
     setKeyFile(null)
-    setSaveTarget(null)
-    setKeyTarget(null)
     setPassword('')
     setConfirmPassword('')
     onInitialFileConsumed?.()
   }, [initialLocalFile, onInitialFileConsumed])
+
+  useEffect(() => {
+    if (!initialHostTarget) return
+    setMode('unlock')
+    setLocalFile(null)
+    setHostTarget(initialHostTarget)
+    setKeyFile(null)
+    setPassword('')
+    setConfirmPassword('')
+    onInitialHostConsumed?.()
+  }, [initialHostTarget, onInitialHostConsumed])
 
   useEffect(() => {
     let alive = true
@@ -271,9 +286,8 @@ function UnlockView({
     setMode(next)
     setError('')
     setLocalFile(null)
+    setHostTarget(null)
     setKeyFile(null)
-    setSaveTarget(null)
-    setKeyTarget(null)
     setGenerateKeyFile(false)
     setPassword('')
     setConfirmPassword('')
@@ -281,11 +295,7 @@ function UnlockView({
 
   function toggleGenerateKeyFile(checked) {
     setGenerateKeyFile(checked)
-    if (checked) {
-      setKeyFile(null)
-    } else {
-      setKeyTarget(null)
-    }
+    if (checked) setKeyFile(null)
   }
 
   function suggestedVaultName() {
@@ -293,12 +303,15 @@ function UnlockView({
     return `${cleaned || 'vault'}.kdbx`
   }
 
+  function suggestedKeyName() {
+    return `${suggestedVaultName().replace(/\.kdbx$/i, '') || 'vault'}.key`
+  }
+
   function applyPickedVaultFile(picked) {
     setMode('unlock')
     setLocalFile(picked)
+    setHostTarget(null)
     setKeyFile(null)
-    setSaveTarget(null)
-    setKeyTarget(null)
     setPassword('')
     setConfirmPassword('')
   }
@@ -331,6 +344,21 @@ function UnlockView({
     const openMatch = findOpenVaultForRecent(initialVaults, item)
     if (openMatch) {
       onAdopt(openMatch)
+      return
+    }
+    if (item.hostPath) {
+      setError('')
+      setMode('unlock')
+      setLocalFile(null)
+      setKeyFile(null)
+      setHostTarget({
+        path: item.hostPath,
+        fileName: item.fileName,
+        keyFile: item.hostKeyFile || null,
+        recentId: item.id,
+      })
+      setPassword('')
+      setConfirmPassword('')
       return
     }
     setPicking(true)
@@ -401,56 +429,15 @@ function UnlockView({
     }
   }
 
-  async function chooseSaveTarget() {
-    if (picking) return
-    setPicking(true)
-    setError('')
-    try {
-      const choice = await pickLocalSave({
-        suggestedName: suggestedVaultName(),
-        description: tt('local.kdbxDescription'),
-        extensions: ['.kdbx'],
-      })
-      if (!choice) return
-      setSaveTarget(choice)
-      if (!name.trim()) {
-        const base = choice.fileName.replace(/\.kdbx$/i, '')
-        if (base) setName(base)
-      }
-    } catch (err) {
-      setError(describeError(tt, err))
-    } finally {
-      setPicking(false)
-    }
-  }
-
-  async function chooseKeyTarget() {
-    if (picking) return
-    setPicking(true)
-    setError('')
-    try {
-      const base = (saveTarget?.fileName || suggestedVaultName()).replace(/\.kdbx$/i, '') || 'vault'
-      const choice = await pickLocalSave({
-        suggestedName: `${base}.key`,
-        description: tt('local.keyFileDescription'),
-      })
-      if (choice) setKeyTarget(choice)
-    } catch (err) {
-      setError(describeError(tt, err))
-    } finally {
-      setPicking(false)
-    }
-  }
-
   async function submit(event) {
     event.preventDefault()
     setError('')
     if (mode === 'unlock') {
-      if (!localFile) {
+      if (!localFile && !hostTarget) {
         setError(tt('panel.pathRequired'))
         return
       }
-      if (!password && !keyFile) {
+      if (!password && !keyFile && !(hostTarget && hostTarget.keyFile)) {
         setError(tt('errors.noCredentials'))
         return
       }
@@ -471,6 +458,28 @@ function UnlockView({
     setBusy(true)
     try {
       if (mode === 'unlock') {
+        if (hostTarget) {
+          const response = await post('unlock', {
+            path: hostTarget.path,
+            password,
+            keyFile: hostTarget.keyFile || undefined,
+          })
+          const info = stripActionFlags(response)
+          forgetLocalFile(info.id)
+          await recordRecent({
+            id: hostTarget.recentId,
+            fileName: info.fileName || hostTarget.fileName,
+            name: info.name || '',
+            size: info.fileSize ?? null,
+            handle: null,
+            hostPath: info.path || hostTarget.path,
+            hostKeyFile: info.keyFile?.path || hostTarget.keyFile || null,
+          }).catch(() => {})
+          setPassword('')
+          setConfirmPassword('')
+          onOpened(info)
+          return
+        }
         const dataBase64 = await readFileBase64(localFile.file)
         const keyFileBase64 = keyFile ? await readFileBase64(keyFile.file) : undefined
         const response = await post('openUploaded', {
@@ -494,7 +503,7 @@ function UnlockView({
         onOpened(info)
         return
       }
-      const fileName = saveTarget?.fileName || suggestedVaultName()
+      const fileName = suggestedVaultName()
       const keyFileBase64 = !generateKeyFile && keyFile ? await readFileBase64(keyFile.file) : undefined
       const response = await post('createUploaded', {
         fileName,
@@ -503,46 +512,15 @@ function UnlockView({
         keyFileBase64,
         generateKeyFile,
       })
-      const { generatedKeyFile, ...rest } = response
-      const info = stripActionFlags(rest)
-      registerLocalFile(info.id, { fileName, handle: saveTarget?.handle || null })
-      if (saveTarget?.handle) {
-        await syncVaultAfterHostSave(info.id)
-      } else {
-        updateLocalFile(info.id, { needsDownload: true })
-      }
-      if (generatedKeyFile) {
-        let keyFileSaved = false
-        if (keyTarget?.handle) {
-          try {
-            await writeHandle(keyTarget.handle, generatedKeyFile.dataBase64)
-            keyFileSaved = true
-          } catch {
-            keyFileSaved = false
-          }
-        }
-        if (!keyFileSaved) {
-          onQueueDownload?.({
-            fileName: generatedKeyFile.fileName,
-            dataBase64: generatedKeyFile.dataBase64,
-            message: tt('download.keyFileHint', { name: generatedKeyFile.fileName }),
-          })
-        }
-      }
-      if (!saveTarget?.handle) {
-        const exported = stripOk(await post('exportBytes', { vault: info.id }))
-        onQueueDownload?.({
-          fileName: exported.fileName || fileName,
-          dataBase64: exported.dataBase64,
-          vaultId: info.id,
-          message: tt('download.vaultHint', { name: exported.fileName || fileName }),
-        })
-      }
+      const info = stripActionFlags(response)
+      forgetLocalFile(info.id)
       await recordRecent({
-        fileName,
+        fileName: info.fileName || fileName,
         name: info.name || name.trim() || '',
         size: info.fileSize ?? null,
-        handle: saveTarget?.handle || null,
+        handle: null,
+        hostPath: info.path,
+        hostKeyFile: info.keyFile?.path || null,
       }).catch(() => {})
       setPassword('')
       setConfirmPassword('')
@@ -635,56 +613,44 @@ function UnlockView({
                     autoComplete="off"
                   />
                 </Field>
-                {canSaveHandle ? (
-                  <FileChoice
-                    tt={tt}
-                    label={tt('panel.saveLocation')}
-                    value={saveTarget?.fileName || ''}
-                    detail={tt('local.deviceFile')}
-                    onChoose={() => void chooseSaveTarget()}
-                    onClear={saveTarget ? () => setSaveTarget(null) : undefined}
-                    chooseLabel={tt('panel.chooseSaveLocation')}
-                    chooseTip="Choose save location"
-                    hint={saveTarget ? undefined : tt('panel.saveFileHintDevice')}
-                    prominent
-                    disabled={picking}
-                  />
-                ) : (
-                  <div className="dsh-kdbx-field">
-                    <span className="dsh-kdbx-field-label">{tt('panel.saveLocation')}</span>
-                    <div className="dsh-kdbx-file-card" data-prominent="true">
-                      <span className="dsh-kdbx-file-icon"><Icon name="file" size={17} /></span>
-                      <div className="dsh-kdbx-file-meta">
-                        <strong>{suggestedVaultName()}</strong>
-                        <span>{tt('local.pending')}</span>
-                      </div>
+                <div className="dsh-kdbx-field">
+                  <span className="dsh-kdbx-field-label">{tt('panel.saveLocation')}</span>
+                  <div className="dsh-kdbx-file-card" data-prominent="true">
+                    <span className="dsh-kdbx-file-icon"><Icon name="file" size={17} /></span>
+                    <div className="dsh-kdbx-file-meta">
+                      <strong>{suggestedVaultName()}</strong>
+                      <span title={vaultDir}>{vaultDir}</span>
                     </div>
-                    <span className="dsh-kdbx-field-hint">{tt('panel.saveFileHintDevice')}</span>
                   </div>
-                )}
+                  <span className="dsh-kdbx-field-hint">{tt('panel.saveFileHintHost', { dir: vaultDir })}</span>
+                </div>
               </>
             ) : (
               <FileChoice
                 tt={tt}
                 label={tt('panel.kdbxFile')}
-                value={localFile?.fileName || ''}
-                detail={tt('local.deviceFile')}
+                value={hostTarget ? hostTarget.fileName : (localFile?.fileName || '')}
+                detail={hostTarget ? hostTarget.path : tt('local.deviceFile')}
                 onChoose={() => void chooseLocalVault()}
-                onClear={localFile ? () => {
+                onClear={hostTarget ? () => {
+                  setHostTarget(null)
+                  setPassword('')
+                  setConfirmPassword('')
+                } : (localFile ? () => {
                   setLocalFile(null)
                   setKeyFile(null)
                   setPassword('')
                   setConfirmPassword('')
-                } : undefined}
+                } : undefined)}
                 chooseLabel={tt('panel.openKdbxFile')}
                 chooseTip="Open KDBX file"
-                hint={localFile ? undefined : tt('panel.openFileHintDevice')}
+                hint={hostTarget || localFile ? undefined : tt('panel.openFileHintDevice')}
                 prominent
                 disabled={picking}
               />
             )}
 
-            {mode === 'create' || localFile ? (
+            {mode === 'create' || localFile || hostTarget ? (
               <>
                 <div className="dsh-kdbx-form-grid">
                   <Field label={tt('common.password')}>
@@ -723,26 +689,28 @@ function UnlockView({
                   </div>
                 ) : null}
 
-                {generateKeyFile && mode === 'create' ? (
-                  canSaveHandle ? (
+                {hostTarget ? (
+                  hostTarget.keyFile ? (
                     <FileChoice
                       tt={tt}
-                      label={tt('panel.keyFileTarget')}
-                      value={keyTarget?.fileName || ''}
-                      detail={tt('local.deviceFile')}
-                      onChoose={() => void chooseKeyTarget()}
-                      onClear={keyTarget ? () => setKeyTarget(null) : undefined}
-                      chooseLabel={tt('panel.chooseKeyFileTarget')}
-                      chooseTip="Choose key file location"
-                      hint={keyTarget ? undefined : tt('panel.keyFileSaveHint')}
-                      disabled={picking}
+                      label={tt('panel.keyFileChoice')}
+                      value={fileNameOf(hostTarget.keyFile)}
+                      detail={hostTarget.keyFile}
+                      readOnly
                     />
-                  ) : (
-                    <div className="dsh-kdbx-field">
-                      <span className="dsh-kdbx-field-label">{tt('panel.keyFileTarget')}</span>
-                      <span className="dsh-kdbx-field-hint">{tt('panel.keyFileSaveHint')}</span>
+                  ) : null
+                ) : generateKeyFile && mode === 'create' ? (
+                  <div className="dsh-kdbx-field">
+                    <span className="dsh-kdbx-field-label">{tt('panel.keyFileTarget')}</span>
+                    <div className="dsh-kdbx-file-card">
+                      <span className="dsh-kdbx-file-icon"><Icon name="key" size={17} /></span>
+                      <div className="dsh-kdbx-file-meta">
+                        <strong>{suggestedKeyName()}</strong>
+                        <span title={vaultDir}>{vaultDir}</span>
+                      </div>
                     </div>
-                  )
+                    <span className="dsh-kdbx-field-hint">{tt('panel.keyFileSaveHintHost')}</span>
+                  </div>
                 ) : (
                   <FileChoice
                     tt={tt}
@@ -753,14 +721,18 @@ function UnlockView({
                     onClear={keyFile ? () => setKeyFile(null) : undefined}
                     chooseLabel={tt('panel.chooseKeyFile')}
                     chooseTip="Choose key file"
-                    hint={tt('panel.keyFileHint')}
+                    hint={tt(mode === 'create' ? 'panel.keyFileHintHost' : 'panel.keyFileHint')}
                     disabled={picking}
                   />
                 )}
 
                 <div className="dsh-kdbx-field-hint">{agentAccessSummary(tt, config)}</div>
 
-                <div className="dsh-kdbx-unlock-note">{tt('panel.securityNoteDevice')}</div>
+                <div className="dsh-kdbx-unlock-note">
+                  {tt(mode === 'create'
+                    ? 'panel.securityNoteNew'
+                    : (hostTarget ? 'panel.securityNoteHost' : 'panel.securityNoteDevice'))}
+                </div>
                 <IconToolButton
                   type="submit"
                   variant="primary"
@@ -1202,6 +1174,16 @@ function VaultWorkspace({
       return
     }
     if (!(await confirmDiscardDraft())) return
+    if (item.hostPath) {
+      setSwitcherOpen(false)
+      onShowUnlock?.(null, {
+        path: item.hostPath,
+        fileName: item.fileName,
+        keyFile: item.hostKeyFile || null,
+        recentId: item.id,
+      })
+      return
+    }
     setSwitcherBusy(true)
     setSwitcherError('')
     try {
@@ -1871,6 +1853,7 @@ function KdbxApp({ tt, onBack }) {
   const [downloadError, setDownloadError] = useState('')
   const [downloadBusy, setDownloadBusy] = useState(false)
   const [pendingFile, setPendingFile] = useState(null)
+  const [pendingHostTarget, setPendingHostTarget] = useState(null)
   const toastTimer = useRef(null)
 
   const notify = useCallback((message) => {
@@ -1946,8 +1929,9 @@ function KdbxApp({ tt, onBack }) {
     void loadStatus().catch(() => {})
   }, [loadStatus])
 
-  const handleShowUnlock = useCallback((file) => {
+  const handleShowUnlock = useCallback((file, hostTarget) => {
     setPendingFile(file || null)
+    setPendingHostTarget(hostTarget || null)
     setVault(null)
     setUnlockError('')
     void loadStatus().catch(() => {})
@@ -1955,6 +1939,10 @@ function KdbxApp({ tt, onBack }) {
 
   const handleInitialFileConsumed = useCallback(() => {
     setPendingFile(null)
+  }, [])
+
+  const handleInitialHostConsumed = useCallback(() => {
+    setPendingHostTarget(null)
   }, [])
 
   const handleVaultChange = useCallback((info) => {
@@ -2058,7 +2046,8 @@ function KdbxApp({ tt, onBack }) {
           initialError={unlockError}
           initialLocalFile={pendingFile}
           onInitialFileConsumed={handleInitialFileConsumed}
-          onQueueDownload={queueDownload}
+          initialHostTarget={pendingHostTarget}
+          onInitialHostConsumed={handleInitialHostConsumed}
           onOpened={handleOpened}
           onAdopt={handleAdopt}
           onRefreshStatus={() => loadStatus().catch((err) => setUnlockError(describeError(tt, err)))}

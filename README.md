@@ -23,6 +23,11 @@ Unlock a `.kdbx` file in the panel, then view, search, and edit entries. TOTP co
 - **Vaults:** unlock an existing `.kdbx` file or create a new KDBX 4 database;
   password, key file, or both; generate random key files; change the master
   password/key file; lock manually or after an idle timeout.
+- **New vault storage:** databases created in the panel are stored on the DSH
+  Host under `$DSH_HOME/kdbx-vaults` (default `~/.dsh/kdbx-vaults`). They need
+  no browser download; generated or selected key files are stored in the same
+  directory. Existing files opened from the browser remain temporary work
+  copies and are written back or downloaded.
 - **File selection:** files are chosen from the device that runs the browser,
   so the panel works when the DSH Host is on another machine. Desktop Chromium
   can write saves back through a file handle; mobile and other browsers use the
@@ -33,7 +38,9 @@ Unlock a `.kdbx` file in the panel, then view, search, and edit entries. TOTP co
   KeePassXC's recent-databases list. On desktop Chromium a remembered file
   handle lets a recent entry reopen directly; on browsers without persistent
   handles, or when a handle is no longer valid, clicking the entry asks you to
-  pick the file again. No master password or KDBX bytes are stored in recents.
+  pick the file again. Vaults created in the panel reopen from the Host path
+  stored in recents using their password and Host key file. No master password
+  or KDBX bytes are stored in recents.
 - **KDBX formats:** KDBX 3.1 and 4; AES-KDF, Argon2d and Argon2id; AES-256-CBC
   and ChaCha20; GZip. KDBX 4 files are created with Argon2id (64 MiB, 3 passes).
 - **Entries:** title, username, password, URL, notes, arbitrary custom fields
@@ -94,18 +101,18 @@ Open **KDBX** in the left sidebar.
    Choose **Unlock**. The file bytes are uploaded to a private temporary work
    copy on the DSH Host; the original file is not modified until you save.
    Previously opened databases appear in the **Recent databases** panel; click
-   one to reselect it and enter its password, or remove it with the close
-   button.
-2. Or choose **New vault**, set the database name and (on desktop Chromium,
-   optionally) a save location, then set the password and choose or generate a
-   key file. Without a save handle, creation prompts you to download the new
-   file, and a generated key file is always saved separately through a prompt
-   or the chosen key-file handle.
+   one to reselect a browser file or open a Host vault with its password, or
+   remove it with the close button.
+2. Or choose **New vault**, set the database name, then set the password and
+   choose or generate a key file. The new database and any selected/generated
+   key file are stored on the DSH Host in `$DSH_HOME/kdbx-vaults`; nothing needs
+   to be downloaded. The location is shown in the create form.
 3. Browser-uploaded sessions keep the master password in Host memory only;
-   there is no remember option because locking removes the temporary copy.
-   **Remember password for agent tools** remains available for Host-path vaults
-   opened by the tools. The unlock screen also summarizes the active agent
-   permissions: reveal, mutations and raw password arguments.
+   there is no remember option because locking removes their temporary copy.
+   Vaults created in the panel stay on the Host after locking and can be
+   reopened from **Recent databases** with their password. The unlock screen
+   also summarizes the active agent permissions: reveal, mutations and raw
+   password arguments.
 4. Browse the group tree, search entries, and select an entry or group. Be careful:
    **New entry** and **New group** create and save a placeholder immediately, and
    **Save entry** / **Save group** persist typed edits. Attachment uploads and
@@ -120,15 +127,18 @@ Open **KDBX** in the left sidebar.
    are available and removes it otherwise. Reload and merge reset the selected
    editor view so stale drafts cannot overwrite reloaded content.
 
-Saves write back to the chosen file through the File System Access API on
-desktop Chromium. On mobile browsers, Firefox, Safari and other browsers
-without a writable handle, **Save** updates only the temporary Host copy and
-shows a **Save to device** button and a banner until the file is downloaded;
-**Save to device** downloads a fresh `.kdbx` copy that you can use to replace
-the file in your device's file manager. Locking a vault that has not been saved
-to the device asks for confirmation because the temporary copy is deleted.
-The header also reports whether the current file is linked to a writable local
-handle or is only a temporary browser copy.
+For **existing files opened from this device**, saves write back to the chosen
+file through the File System Access API on desktop Chromium. On mobile browsers,
+Firefox, Safari and other browsers without a writable handle, **Save** updates
+only the temporary Host copy and shows a **Save to device** button and a banner
+until the file is downloaded; **Save to device** downloads a fresh `.kdbx` copy
+that you can use to replace the file in your device's file manager. Locking a
+vault that has not been saved to the device asks for confirmation because the
+temporary copy is deleted. The header also reports whether the current file is
+linked to a writable local handle or is only a temporary browser copy.
+**New vaults created in the panel** live in `$DSH_HOME/kdbx-vaults`, save
+directly to the Host file, and show no download prompt. Their key files are
+stored with them on the Host and reused when reopening.
 
 Use **Vaults** in the header to open **Vaults & history**: it lists currently
 unlocked vaults for instant switching and the recent databases list for history.
@@ -136,12 +146,13 @@ Choosing a recent database that is already unlocked switches to it; otherwise
 the unlock screen opens with that file preselected. **Open another file…**
 returns to the unlock screen without locking the current session.
 
-For Host-path vaults (for example those opened by agent tools), a file changed
-on disk after unlock makes saving fail and offers **Force save** or reload.
-For browser-uploaded vaults, **Reload from device file** rereads the local
-file (picking it again when no handle exists) and discards unsaved in-memory
-changes. Locked browser sessions and the end of the Host process remove all
-temporary files.
+For Host-path vaults (for example those opened by agent tools or created in the
+panel), a file changed on disk after unlock makes saving fail and offers
+**Force save** or reload. For browser-uploaded vaults, **Reload from device
+file** rereads the local file (picking it again when no handle exists) and
+discards unsaved in-memory changes. Locked browser sessions and the end of the
+Host process remove all temporary files; files in `$DSH_HOME/kdbx-vaults`
+remain.
 
 The panel defaults to three columns (groups, entries, editor) and collapses to a
 list/detail layout below 900 px. On small screens, group selection uses a
@@ -264,11 +275,14 @@ Examples:
   handles live in the browser's IndexedDB; where they are unavailable or
   permission is denied, the panel falls back to an explicit download until the
   file is chosen again.
+- **New vaults** are stored persistently in `$DSH_HOME/kdbx-vaults` (mode
+  `700`, files mode `600`) along with any key file selected or generated for
+  them. They are not deleted when the session locks or the plugin shuts down.
 - **Recent databases** store only the database name, file name, file size,
-  last-opened time and a local file-handle reference in browser storage
-  (`localStorage` plus IndexedDB for the handle). No master password, key file
-  or KDBX content is stored there. Entries can be removed individually or
-  cleared from the unlock screen.
+  last-opened time, a local file-handle reference or Host vault/key-file path in
+  browser storage (`localStorage` plus IndexedDB for the handle). No master
+  password or KDBX content is stored there. Entries can be removed individually
+  or cleared from the unlock screen.
 - **Agent reveal** sends secrets into tool results and therefore into the
   session log. It is on by default for utility; set `allowAgentReveal: false` to
   prevent it. `totp` returns a derived code, not the stored seed.
@@ -293,10 +307,12 @@ Examples:
   and cannot be passed through the tools.
 - Auto-Type settings are read and preserved, but the plugin does not type into
   other applications.
-- Browser-uploaded KDBX files work across machines by copying bytes to a
-  temporary Host work copy; saving requires the browser write-back API or an
-  explicit download. Agent tools can still open Host filesystem paths directly
-  and operate on the same unlocked session while a browser vault is open.
+- Existing browser-uploaded KDBX files work across machines by copying bytes to
+  a temporary Host work copy; saving requires the browser write-back API or an
+  explicit download. Newly created vaults stay in `$DSH_HOME/kdbx-vaults` on the
+  Host and need no download. Agent tools can still open Host filesystem paths
+  directly and operate on the same unlocked session while a browser vault is
+  open.
 - Attachments are transferred as base64 over the local same-origin route.
   Very large attachments are bounded by `maxAttachmentBytes`.
 - The panel loads at most 500 entries per list request. When more entries match,

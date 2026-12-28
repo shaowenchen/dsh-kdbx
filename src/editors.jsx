@@ -27,6 +27,7 @@ import {
   useLocalFile,
   writeHandle,
 } from './browser-files.js'
+import { updateRecentHostKeyFile } from './recents.js'
 import {
   EmptyState,
   Field,
@@ -1339,6 +1340,7 @@ export function VaultSettingsDialog({
   const pendingCancelRef = useRef(null)
   const localFile = useLocalFile(vault.id)
   const canSaveHandle = canSaveWithHandle()
+  const managedHostVault = Boolean(info.managed)
 
   useEffect(() => {
     setVersion(info.version?.major || 4)
@@ -1354,6 +1356,7 @@ export function VaultSettingsDialog({
   async function chooseNewKeyFile() {
     try {
       if (generateKeyFile) {
+        if (managedHostVault) return
         const base = String(localFile?.fileName || info.fileName || 'vault.kdbx').replace(/\.kdbx$/i, '') || 'vault'
         const choice = await pickLocalSave({
           suggestedName: `${base}.key`,
@@ -1464,7 +1467,9 @@ export function VaultSettingsDialog({
       })
       const result = stripOk(response)
       await syncVaultAfterHostSave(vault.id)
-      if (result.generatedKeyFile) {
+      if (managedHostVault) {
+        updateRecentHostKeyFile(result.path || vault.path, result.keyFile?.path || null)
+      } else if (result.generatedKeyFile) {
         let keyFileSaved = false
         if (keyTarget?.handle) {
           try {
@@ -1629,6 +1634,12 @@ export function VaultSettingsDialog({
               {info.temporary ? tt('settings.temporaryCopy') : info.path}
             </code>
           </div>
+          {info.keyFile ? (
+            <div>
+              <span>{tt('settings.keyFile')}</span>
+              <code title={info.keyFile.path}>{info.keyFile.path}</code>
+            </div>
+          ) : null}
           {localFile ? (
             <div>
               <span>{tt('settings.localFile')}</span>
@@ -1676,24 +1687,41 @@ export function VaultSettingsDialog({
             onChange={setRemoveKeyFile}
           />
         </div>
-        {generateKeyFile && !canSaveHandle ? (
-          <div className="dsh-kdbx-field">
-            <span className="dsh-kdbx-field-label">{tt('panel.keyFileTarget')}</span>
-            <span className="dsh-kdbx-field-hint">{tt('panel.keyFileSaveHint')}</span>
-          </div>
+        {generateKeyFile ? (
+          managedHostVault ? (
+            <div className="dsh-kdbx-field">
+              <span className="dsh-kdbx-field-label">{tt('panel.keyFileTarget')}</span>
+              <span className="dsh-kdbx-field-hint">{tt('panel.keyFileSaveHintHost')}</span>
+            </div>
+          ) : !canSaveHandle ? (
+            <div className="dsh-kdbx-field">
+              <span className="dsh-kdbx-field-label">{tt('panel.keyFileTarget')}</span>
+              <span className="dsh-kdbx-field-hint">{tt('panel.keyFileSaveHint')}</span>
+            </div>
+          ) : (
+            <FileChoice
+              tt={tt}
+              label={tt('panel.keyFileTarget')}
+              value={keyTarget?.fileName || ''}
+              detail={tt('local.deviceFile')}
+              onChoose={() => void chooseNewKeyFile()}
+              onClear={keyTarget ? () => setKeyTarget(null) : undefined}
+              chooseLabel={tt('panel.chooseKeyFileTarget')}
+              chooseTip="Choose key file location"
+              hint={keyTarget ? undefined : tt('panel.keyFileSaveHint')}
+              disabled={busy}
+            />
+          )
         ) : (
           <FileChoice
             tt={tt}
             label={tt('settings.newKeyFile')}
-            value={generateKeyFile ? (keyTarget?.fileName || '') : (newKeyFile?.fileName || '')}
+            value={newKeyFile?.fileName || ''}
             detail={tt('local.deviceFile')}
             onChoose={() => void chooseNewKeyFile()}
-            onClear={generateKeyFile
-              ? (keyTarget ? () => setKeyTarget(null) : undefined)
-              : (newKeyFile ? () => setNewKeyFile(null) : undefined)}
-            chooseLabel={generateKeyFile ? tt('panel.chooseKeyFileTarget') : tt('panel.chooseKeyFile')}
-            chooseTip={generateKeyFile ? 'Choose key file location' : 'Choose key file'}
-            hint={generateKeyFile ? tt('panel.keyFileSaveHint') : undefined}
+            onClear={newKeyFile ? () => setNewKeyFile(null) : undefined}
+            chooseLabel={tt('panel.chooseKeyFile')}
+            chooseTip="Choose key file"
             disabled={busy}
           />
         )}
