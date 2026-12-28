@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { describeError, formatBytes, post, stripOk } from './api.js'
-import { Field, Icon, IconToolButton, Modal, Spinner, Switch } from './ui.jsx'
+import { Field, Icon, Modal, Spinner } from './ui.jsx'
 
 const { useEffect, useRef, useState } = React
 
@@ -97,8 +97,8 @@ export function FileBrowserDialog({ tt, options, onPick, onClose }) {
       wide
       footer={(
         <>
-          <button type="button" className="dsh-kdbx-btn" title="Cancel" aria-label="Cancel" onClick={onClose}>{tt('common.cancel')}</button>
-          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" title={mode === 'save' ? 'Save' : 'Open'} aria-label={mode === 'save' ? 'Save' : 'Open'} disabled={!canPick} onClick={() => void pick()}>
+          <button type="button" className="dsh-kdbx-btn" onClick={onClose}>{tt('common.cancel')}</button>
+          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={!canPick} onClick={() => void pick()}>
             {busy ? <Spinner label={tt('common.loading')} /> : primaryLabel}
           </button>
         </>
@@ -127,33 +127,34 @@ export function FileBrowserDialog({ tt, options, onPick, onClose }) {
       ) : null}
       {error ? <div className="dsh-kdbx-inline-error" role="alert">{error}</div> : null}
       <div className="dsh-kdbx-file-toolbar">
-        <IconToolButton
-          icon="home"
-          label="Home"
-          small
-          size={16}
+        <button
+          type="button"
+          className="dsh-kdbx-btn dsh-kdbx-btn-small"
           disabled={loading}
           onClick={() => {
             setLocation('')
             setRetryToken((value) => value + 1)
           }}
-        />
-        <IconToolButton
-          icon="arrowUp"
-          label="Up"
-          small
-          size={16}
+        >
+          <Icon name="home" size={14} /> {tt('file.home')}
+        </button>
+        <button
+          type="button"
+          className="dsh-kdbx-btn dsh-kdbx-btn-small"
           disabled={loading || !listing || !listing.parent}
           onClick={() => listing && listing.parent && setLocation(listing.parent)}
-        />
+        >
+          <Icon name="arrowUp" size={14} /> {tt('file.up')}
+        </button>
         {filter === 'kdbx' ? (
-          <Switch
-            icon="eye"
-            title="Show all files"
-            label={tt('file.showAll')}
-            checked={showAll}
-            onChange={setShowAll}
-          />
+          <label className="dsh-kdbx-check">
+            <input
+              type="checkbox"
+              checked={showAll}
+              onChange={(event) => setShowAll(event.target.checked)}
+            />
+            <span>{tt('file.showAll')}</span>
+          </label>
         ) : null}
       </div>
       <div className="dsh-kdbx-file-current" title={listing && listing.path}>
@@ -164,13 +165,9 @@ export function FileBrowserDialog({ tt, options, onPick, onClose }) {
           <div className="dsh-kdbx-file-empty"><Spinner label={tt('file.loading')} /></div>
         ) : error && !listing ? (
           <div className="dsh-kdbx-file-empty">
-            <IconToolButton
-              icon="refresh"
-              label="Retry"
-              small
-              size={16}
-              onClick={() => setRetryToken((value) => value + 1)}
-            />
+            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" onClick={() => setRetryToken((value) => value + 1)}>
+              {tt('common.retry')}
+            </button>
           </div>
         ) : listing ? (
           <>
