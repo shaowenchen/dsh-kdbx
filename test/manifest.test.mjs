@@ -81,6 +81,7 @@ test('plugin Config exposes documented defaults', async () => {
   assert.equal(defaults.allowAgentMutations, true)
   assert.equal(defaults.allowPasswordInTools, false)
   assert.deepEqual(defaults.allowedRoots, [])
+  assert.equal(defaults.workspacesRoot, '~/Workspaces')
   assert.equal(defaults.maxAttachmentBytes, 26214400)
   assert.equal(defaults.maxFileBytes, 268435456)
   assert.equal(defaults.maxUploadBytes, 67108864)

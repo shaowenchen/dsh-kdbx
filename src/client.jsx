@@ -7,7 +7,6 @@ import {
   entryDisplayTitle,
   findTreeNode,
   formatBytes,
-  formatDateTime,
   makeT,
   post,
   stripOk,
@@ -26,7 +25,13 @@ import {
   updateLocalFile,
   useLocalFile,
 } from './browser-files.js'
-import { clearRecents, forgetRecentHandle, loadRecents, recordRecent, removeRecent } from './recents.js'
+import {
+  forgetRecentHandle,
+  loadHiddenFiles,
+  loadRecents,
+  recordRecent,
+  saveHiddenFiles,
+} from './recents.js'
 import { EntryEditor, GeneratorDialog, GroupDetails, VaultSettingsDialog } from './editors.jsx'
 import { EN, ZH } from './i18n.js'
 import { STYLES } from './styles.js'
@@ -159,59 +164,13 @@ async function resolveRecentFile(item, tt) {
   return { picked, handleCleared }
 }
 
-function RecentRow({ tt, item, openVault, disabled, onOpen, onRemove }) {
-  return (
-    <div className="dsh-kdbx-recent-row">
-      <button
-        type="button"
-        className="dsh-kdbx-recent-main"
-        title={item.hostPath || item.fileName}
-        disabled={disabled}
-        onClick={onOpen}
-      >
-        <span className="dsh-kdbx-recent-icon" aria-hidden="true">
-          <Icon name={item.handle || openVault || item.hostPath ? 'file' : 'upload'} size={17} />
-        </span>
-        <span className="dsh-kdbx-recent-info">
-          <strong>{item.fileName}</strong>
-          {item.name && item.name !== item.fileName ? <span>{item.name}</span> : null}
-          <span className="dsh-kdbx-recent-meta">
-            <span>{tt('recent.lastOpened', { time: formatDateTime(item.lastOpenedAt) || '—' })}</span>
-            {openVault ? (
-              <span className="dsh-kdbx-badge dsh-kdbx-badge-accent">{tt('switcher.unlocked')}</span>
-            ) : (item.hostPath ? (
-              <span className="dsh-kdbx-badge">{tt('recent.hostVault')}</span>
-            ) : (!item.handle ? <span className="dsh-kdbx-badge">{tt('recent.pickAgain')}</span> : null))}
-          </span>
-        </span>
-      </button>
-      <button
-        type="button"
-        className="dsh-kdbx-icon-btn"
-        title={tt('recent.remove')}
-        aria-label={`${tt('recent.remove')} ${item.fileName}`}
-        disabled={disabled}
-        onClick={onRemove}
-      >
-        <Icon name="close" size={14} />
-      </button>
-    </div>
-  )
-}
-
 function UnlockView({
   tt,
   config,
-  initialVaults,
   initialError,
   initialLocalFile,
-  onInitialFileConsumed,
   initialHostTarget,
-  onInitialHostConsumed,
   onOpened,
-  onAdopt,
-  onRefreshStatus,
-  onBack,
 }) {
   const [mode, setMode] = useState('unlock')
   const [localFile, setLocalFile] = useState(initialLocalFile || null)
@@ -224,20 +183,12 @@ function UnlockView({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(initialError || '')
   const [picking, setPicking] = useState(false)
-  const [recents, setRecents] = useState([])
   const passwordRef = useRef(null)
-  const [askConfirm, confirmDialog] = useConfirm(tt)
-  const uploadLimit = Number(config && config.maxUploadBytes) || 0
   const vaultDir = (config && config.vaultDir) || '~/.dsh/kdbx-vaults'
 
   useEffect(() => {
-    if (!initialError) return
-    setError(initialError)
+    if (initialError) setError(initialError)
   }, [initialError])
-
-  useEffect(() => {
-    if ((localFile || hostTarget) && mode === 'unlock') passwordRef.current?.focus()
-  }, [localFile, hostTarget, mode])
 
   useEffect(() => {
     if (!initialLocalFile) return
@@ -245,10 +196,10 @@ function UnlockView({
     setLocalFile(initialLocalFile)
     setHostTarget(null)
     setKeyFile(null)
+    setGenerateKeyFile(false)
     setPassword('')
     setConfirmPassword('')
-    onInitialFileConsumed?.()
-  }, [initialLocalFile, onInitialFileConsumed])
+  }, [initialLocalFile])
 
   useEffect(() => {
     if (!initialHostTarget) return
@@ -256,28 +207,20 @@ function UnlockView({
     setLocalFile(null)
     setHostTarget(initialHostTarget)
     setKeyFile(null)
+    setGenerateKeyFile(false)
     setPassword('')
     setConfirmPassword('')
-    onInitialHostConsumed?.()
-  }, [initialHostTarget, onInitialHostConsumed])
+  }, [initialHostTarget])
 
   useEffect(() => {
-    let alive = true
-    loadRecents()
-      .then((items) => {
-        if (alive) setRecents(items)
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [])
+    if ((localFile || hostTarget) && mode === 'unlock') passwordRef.current?.focus()
+  }, [localFile, hostTarget, mode])
 
   function swapMode(next) {
     setMode(next)
     setError('')
-    setLocalFile(null)
-    setHostTarget(null)
+    setLocalFile(initialLocalFile || null)
+    setHostTarget(next === 'create' ? null : (initialHostTarget || null))
     setKeyFile(null)
     setGenerateKeyFile(false)
     setPassword('')
@@ -296,107 +239,6 @@ function UnlockView({
 
   function suggestedKeyName() {
     return `${suggestedVaultName().replace(/\.kdbx$/i, '') || 'vault'}.key`
-  }
-
-  function applyPickedVaultFile(picked) {
-    setMode('unlock')
-    setLocalFile(picked)
-    setHostTarget(null)
-    setKeyFile(null)
-    setPassword('')
-    setConfirmPassword('')
-  }
-
-  async function chooseLocalVault() {
-    if (picking) return
-    setPicking(true)
-    setError('')
-    try {
-      const selected = await pickLocalFile({
-        description: tt('local.kdbxDescription'),
-        extensions: ['.kdbx'],
-        writable: true,
-      })
-      if (!selected) return
-      if (uploadLimit && selected.file.size > uploadLimit) {
-        setError(tt('errors.uploadTooLarge', { limit: formatBytes(uploadLimit) }))
-        return
-      }
-      applyPickedVaultFile(selected)
-    } catch (err) {
-      setError(describeError(tt, err))
-    } finally {
-      setPicking(false)
-    }
-  }
-
-  async function openRecent(item) {
-    if (picking) return
-    const openMatch = findOpenVaultForRecent(initialVaults, item)
-    if (openMatch) {
-      onAdopt(openMatch)
-      return
-    }
-    if (item.hostPath) {
-      setError('')
-      setMode('unlock')
-      setLocalFile(null)
-      setKeyFile(null)
-      setHostTarget({
-        path: item.hostPath,
-        fileName: item.fileName,
-        keyFile: item.hostKeyFile || null,
-        recentId: item.id,
-      })
-      setPassword('')
-      setConfirmPassword('')
-      return
-    }
-    setPicking(true)
-    setError('')
-    try {
-      const { picked, handleCleared } = await resolveRecentFile(item, tt)
-      if (handleCleared) {
-        setRecents((current) => current.map((entry) => (
-          entry.id === item.id ? { ...entry, handle: null } : entry
-        )))
-      }
-      if (!picked) return
-      if (uploadLimit && picked.file.size > uploadLimit) {
-        setError(tt('errors.uploadTooLarge', { limit: formatBytes(uploadLimit) }))
-        return
-      }
-      applyPickedVaultFile(picked)
-    } catch (err) {
-      setError(describeError(tt, err))
-    } finally {
-      setPicking(false)
-    }
-  }
-
-  async function removeRecentItem(id) {
-    try {
-      await removeRecent(id)
-      setRecents((current) => current.filter((item) => item.id !== id))
-    } catch {
-      // Removing a recent item is optional bookkeeping.
-    }
-  }
-
-  async function clearAllRecents() {
-    const confirmed = await askConfirm({
-      title: tt('recent.clear'),
-      message: tt('recent.clearConfirm'),
-      confirmLabel: tt('recent.clear'),
-      danger: true,
-    })
-    if (!confirmed) return
-    try {
-      await clearRecents()
-      setRecents([])
-    } catch {
-      // History clearing is best-effort.
-    }
   }
 
   async function chooseKeyFile() {
@@ -425,7 +267,7 @@ function UnlockView({
     setError('')
     if (mode === 'unlock') {
       if (!localFile && !hostTarget) {
-        setError(tt('panel.pathRequired'))
+        setError(tt('files.chooseHint'))
         return
       }
       if (!password && !keyFile && !(hostTarget && hostTarget.keyFile)) {
@@ -450,10 +292,12 @@ function UnlockView({
     try {
       if (mode === 'unlock') {
         if (hostTarget) {
+          const keyFileBase64 = keyFile ? await readFileBase64(keyFile.file) : undefined
           const response = await post('unlock', {
             path: hostTarget.path,
             password,
-            keyFile: hostTarget.keyFile || undefined,
+            keyFile: keyFile ? undefined : (hostTarget.keyFile || undefined),
+            keyFileBase64,
           })
           const info = stripActionFlags(response)
           forgetLocalFile(info.id)
@@ -464,7 +308,7 @@ function UnlockView({
             size: info.fileSize ?? null,
             handle: null,
             hostPath: info.path || hostTarget.path,
-            hostKeyFile: info.keyFile?.path || hostTarget.keyFile || null,
+            hostKeyFile: info.keyFile?.path || (keyFile ? null : hostTarget.keyFile) || null,
           }).catch(() => {})
           setPassword('')
           setConfirmPassword('')
@@ -523,254 +367,153 @@ function UnlockView({
     }
   }
 
+  const headTitle = mode === 'create'
+    ? tt('panel.createTitle')
+    : (hostTarget ? (hostTarget.fileName || fileNameOf(hostTarget.path)) : (localFile ? localFile.fileName : tt('panel.unlockTitle')))
+  const headDetail = mode === 'create'
+    ? tt('panel.saveFileHintHost', { dir: vaultDir })
+    : (hostTarget ? hostTarget.path : (localFile ? tt('local.deviceFile') : tt('files.chooseHint')))
+
   return (
-    <div className="dsh-kdbx-panel">
-      <div className="dsh-kdbx-unlock">
-        <div className="dsh-kdbx-unlock-layout">
-          <form className="dsh-kdbx-unlock-card" onSubmit={(event) => void submit(event)}>
-          <div className="dsh-kdbx-brand">
-            {onBack ? (
-              <button
-                type="button"
-                className="dsh-kdbx-icon-btn"
-                title={tt('panel.back')}
-                aria-label={tt('panel.back')}
-                onClick={onBack}
-              >
-                <Icon name="back" size={16} />
-              </button>
-            ) : null}
-            <div className="dsh-kdbx-brand-icon"><Icon name="shield" size={23} /></div>
-            <div style={{ minWidth: 0 }}>
-              <div className="dsh-kdbx-brand-title">{tt('panel.unlockTitle')}</div>
-              <div className="dsh-kdbx-brand-subtitle">{tt('panel.unlockSubtitle')}</div>
-            </div>
-          </div>
-
-          {error ? <div className="dsh-kdbx-inline-error" role="alert">{error}</div> : null}
-
-          {initialVaults && initialVaults.length > 0 ? (
-            <div className="dsh-kdbx-open-vaults">
-              <div className="dsh-kdbx-section-title">
-                <span>{tt('panel.openVaults')}</span>
-                <button
-                  type="button"
-                  className="dsh-kdbx-icon-btn"
-                  title={tt('panel.refreshStatus')}
-                  aria-label={tt('panel.refreshStatus')}
-                  onClick={() => void onRefreshStatus()}
-                >
-                  <Icon name="refresh" size={14} />
-                </button>
-              </div>
-              {initialVaults.map((vault) => (
-                <div className="dsh-kdbx-open-vault-row" key={vault.id}>
-                  <div className="dsh-kdbx-open-vault-main">
-                    <strong>{vault.name || vault.fileName || tt('panel.title')}</strong>
-                    <span title={vault.temporary ? vault.fileName : vault.path}>
-                      {vault.temporary ? `${vault.fileName || ''} · ${tt('panel.browserSession')}` : vault.path}
-                    </span>
+    <div className="dsh-kdbx-unlock">
+      <div className="dsh-kdbx-unlock-inner">
+        <div className="dsh-kdbx-unlock-head">
+          <strong title={headTitle}>{headTitle}</strong>
+          <span title={headDetail}>{headDetail}</span>
+        </div>
+        {error ? <div className="dsh-kdbx-inline-error" role="alert">{error}</div> : null}
+        <div className="dsh-kdbx-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'unlock'}
+            className={`dsh-kdbx-tab${mode === 'unlock' ? ' dsh-kdbx-tab-active' : ''}`}
+            onClick={() => swapMode('unlock')}
+          >
+            {tt('panel.tabUnlock')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'create'}
+            className={`dsh-kdbx-tab${mode === 'create' ? ' dsh-kdbx-tab-active' : ''}`}
+            onClick={() => swapMode('create')}
+          >
+            {tt('panel.tabCreate')}
+          </button>
+        </div>
+        <form className="dsh-kdbx-unlock-form" onSubmit={(event) => void submit(event)}>
+          {mode === 'create' ? (
+            <>
+              <Field label={tt('panel.createName')}>
+                <input
+                  className="dsh-kdbx-input"
+                  value={name}
+                  placeholder={tt('panel.createNamePlaceholder')}
+                  onChange={(event) => setName(event.target.value)}
+                  autoComplete="off"
+                />
+              </Field>
+              <div className="dsh-kdbx-field">
+                <span className="dsh-kdbx-field-label">{tt('panel.saveLocation')}</span>
+                <div className="dsh-kdbx-file-card" data-prominent="true">
+                  <span className="dsh-kdbx-file-icon"><Icon name="file" size={17} /></span>
+                  <div className="dsh-kdbx-file-meta">
+                    <strong>{suggestedVaultName()}</strong>
+                    <span title={vaultDir}>{vaultDir}</span>
                   </div>
-                  <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" onClick={() => onAdopt(vault)}>
-                    {tt('panel.useVault')}
-                  </button>
                 </div>
-              ))}
-            </div>
+                <span className="dsh-kdbx-field-hint">{tt('panel.saveFileHintHost', { dir: vaultDir })}</span>
+              </div>
+            </>
           ) : null}
 
-          <div className="dsh-kdbx-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'unlock'}
-              className={`dsh-kdbx-tab${mode === 'unlock' ? ' dsh-kdbx-tab-active' : ''}`}
-              onClick={() => swapMode('unlock')}
-            >
-              {tt('panel.tabUnlock')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'create'}
-              className={`dsh-kdbx-tab${mode === 'create' ? ' dsh-kdbx-tab-active' : ''}`}
-              onClick={() => swapMode('create')}
-            >
-              {tt('panel.tabCreate')}
-            </button>
-          </div>
-
-          <div className="dsh-kdbx-unlock-form">
-            {mode === 'create' ? (
-              <>
-                <Field label={tt('panel.createName')}>
+          {mode === 'create' || localFile || hostTarget ? (
+            <>
+              <div className="dsh-kdbx-form-grid">
+                <Field label={tt('common.password')}>
                   <input
                     className="dsh-kdbx-input"
-                    value={name}
-                    placeholder={tt('panel.createNamePlaceholder')}
-                    onChange={(event) => setName(event.target.value)}
-                    autoComplete="off"
+                    type="password"
+                    ref={passwordRef}
+                    value={password}
+                    placeholder={tt('panel.passwordPlaceholder')}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
                   />
                 </Field>
-                <div className="dsh-kdbx-field">
-                  <span className="dsh-kdbx-field-label">{tt('panel.saveLocation')}</span>
-                  <div className="dsh-kdbx-file-card" data-prominent="true">
-                    <span className="dsh-kdbx-file-icon"><Icon name="file" size={17} /></span>
-                    <div className="dsh-kdbx-file-meta">
-                      <strong>{suggestedVaultName()}</strong>
-                      <span title={vaultDir}>{vaultDir}</span>
-                    </div>
-                  </div>
-                  <span className="dsh-kdbx-field-hint">{tt('panel.saveFileHintHost', { dir: vaultDir })}</span>
-                </div>
-              </>
-            ) : (
-              <FileChoice
-                tt={tt}
-                label={tt('panel.kdbxFile')}
-                value={hostTarget ? hostTarget.fileName : (localFile?.fileName || '')}
-                detail={hostTarget ? hostTarget.path : tt('local.deviceFile')}
-                onChoose={() => void chooseLocalVault()}
-                onClear={hostTarget ? () => {
-                  setHostTarget(null)
-                  setPassword('')
-                  setConfirmPassword('')
-                } : (localFile ? () => {
-                  setLocalFile(null)
-                  setKeyFile(null)
-                  setPassword('')
-                  setConfirmPassword('')
-                } : undefined)}
-                chooseLabel={tt('panel.openKdbxFile')}
-                hint={hostTarget || localFile ? undefined : tt('panel.openFileHintDevice')}
-                prominent
-                disabled={picking}
-              />
-            )}
-
-            {mode === 'create' || localFile || hostTarget ? (
-              <>
-                <div className="dsh-kdbx-form-grid">
-                  <Field label={tt('common.password')}>
+                {mode === 'create' ? (
+                  <Field label={tt('panel.createConfirm')}>
                     <input
                       className="dsh-kdbx-input"
                       type="password"
-                      ref={passwordRef}
-                      value={password}
-                      placeholder={tt('panel.passwordPlaceholder')}
-                      onChange={(event) => setPassword(event.target.value)}
-                      autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      autoComplete="new-password"
                     />
                   </Field>
-                  {mode === 'create' ? (
-                    <Field label={tt('panel.createConfirm')}>
-                      <input
-                        className="dsh-kdbx-input"
-                        type="password"
-                        value={confirmPassword}
-                        onChange={(event) => setConfirmPassword(event.target.value)}
-                        autoComplete="new-password"
-                      />
-                    </Field>
-                  ) : null}
-                </div>
-
-                {mode === 'create' ? (
-                  <div className="dsh-kdbx-check-grid">
-                    <label className="dsh-kdbx-check">
-                      <input
-                        type="checkbox"
-                        checked={generateKeyFile}
-                        onChange={(event) => toggleGenerateKeyFile(event.target.checked)}
-                      />
-                      <span>{tt('panel.generateKeyFile')}</span>
-                    </label>
-                  </div>
                 ) : null}
+              </div>
 
-                {hostTarget ? (
-                  hostTarget.keyFile ? (
-                    <FileChoice
-                      tt={tt}
-                      label={tt('panel.keyFileChoice')}
-                      value={fileNameOf(hostTarget.keyFile)}
-                      detail={hostTarget.keyFile}
-                      readOnly
+              {mode === 'create' ? (
+                <div className="dsh-kdbx-check-grid">
+                  <label className="dsh-kdbx-check">
+                    <input
+                      type="checkbox"
+                      checked={generateKeyFile}
+                      onChange={(event) => toggleGenerateKeyFile(event.target.checked)}
                     />
-                  ) : null
-                ) : generateKeyFile && mode === 'create' ? (
-                  <div className="dsh-kdbx-field">
-                    <span className="dsh-kdbx-field-label">{tt('panel.keyFileTarget')}</span>
-                    <div className="dsh-kdbx-file-card">
-                      <span className="dsh-kdbx-file-icon"><Icon name="key" size={17} /></span>
-                      <div className="dsh-kdbx-file-meta">
-                        <strong>{suggestedKeyName()}</strong>
-                        <span title={vaultDir}>{vaultDir}</span>
-                      </div>
+                    <span>{tt('panel.generateKeyFile')}</span>
+                  </label>
+                </div>
+              ) : null}
+
+              {mode === 'create' && generateKeyFile ? (
+                <div className="dsh-kdbx-field">
+                  <span className="dsh-kdbx-field-label">{tt('panel.keyFileTarget')}</span>
+                  <div className="dsh-kdbx-file-card">
+                    <span className="dsh-kdbx-file-icon"><Icon name="key" size={17} /></span>
+                    <div className="dsh-kdbx-file-meta">
+                      <strong>{suggestedKeyName()}</strong>
+                      <span title={vaultDir}>{vaultDir}</span>
                     </div>
-                    <span className="dsh-kdbx-field-hint">{tt('panel.keyFileSaveHintHost')}</span>
                   </div>
-                ) : (
-                  <FileChoice
-                    tt={tt}
-                    label={tt('panel.keyFileChoice')}
-                    value={keyFile?.fileName || ''}
-                    detail={tt('local.deviceFile')}
-                    onChoose={() => void chooseKeyFile()}
-                    onClear={keyFile ? () => setKeyFile(null) : undefined}
-                    chooseLabel={tt('panel.chooseKeyFile')}
-                    hint={tt(mode === 'create' ? 'panel.keyFileHintHost' : 'panel.keyFileHint')}
-                    disabled={picking}
-                  />
-                )}
-
-                <div className="dsh-kdbx-field-hint">{agentAccessSummary(tt, config)}</div>
-
-                <div className="dsh-kdbx-unlock-note">
-                  {tt(mode === 'create'
-                    ? 'panel.securityNoteNew'
-                    : (hostTarget ? 'panel.securityNoteHost' : 'panel.securityNoteDevice'))}
+                  <span className="dsh-kdbx-field-hint">{tt('panel.keyFileSaveHintHost')}</span>
                 </div>
-                <button type="submit" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={busy || picking}>
-                  {busy
-                    ? <Spinner label={tt(mode === 'create' ? 'panel.creating' : 'panel.unlocking')} />
-                    : <><Icon name={mode === 'create' ? 'plus' : 'unlock'} size={15} /> {tt(mode === 'create' ? 'panel.create' : 'panel.unlock')}</>}
-                </button>
-              </>
-            ) : null}
-          </div>
+              ) : (
+                <FileChoice
+                  tt={tt}
+                  label={tt('panel.keyFileChoice')}
+                  value={keyFile?.fileName || (hostTarget?.keyFile ? fileNameOf(hostTarget.keyFile) : '')}
+                  detail={keyFile ? tt('local.deviceFile') : (hostTarget?.keyFile || '')}
+                  onChoose={() => void chooseKeyFile()}
+                  onClear={keyFile || hostTarget?.keyFile ? () => {
+                    setKeyFile(null)
+                    if (hostTarget?.keyFile) setHostTarget({ ...hostTarget, keyFile: null })
+                  } : undefined}
+                  chooseLabel={tt('panel.chooseKeyFile')}
+                  hint={tt(mode === 'create' ? 'panel.keyFileHintHost' : 'panel.keyFileHint')}
+                  disabled={picking}
+                />
+              )}
 
-          </form>
-          {recents.length > 0 ? (
-            <aside className="dsh-kdbx-recent-panel" aria-label={tt('recent.title')}>
-              <div className="dsh-kdbx-recent-head">
-                <div className="dsh-kdbx-recent-title">
-                  <Icon name="clock" size={15} />
-                  <span>{tt('recent.title')}</span>
-                </div>
-                <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" onClick={() => void clearAllRecents()}>
-                  {tt('recent.clear')}
-                </button>
+              <div className="dsh-kdbx-field-hint">{agentAccessSummary(tt, config)}</div>
+              <div className="dsh-kdbx-unlock-note">
+                {tt(mode === 'create'
+                  ? 'panel.securityNoteNew'
+                  : (hostTarget ? 'panel.securityNoteHost' : 'panel.securityNoteDevice'))}
               </div>
-              <div className="dsh-kdbx-recent-list">
-                {recents.map((item) => (
-                  <RecentRow
-                    key={item.id}
-                    tt={tt}
-                    item={item}
-                    openVault={findOpenVaultForRecent(initialVaults, item)}
-                    disabled={picking}
-                    onOpen={() => void openRecent(item)}
-                    onRemove={() => void removeRecentItem(item.id)}
-                  />
-                ))}
-              </div>
-              <div className="dsh-kdbx-recent-note">{tt('recent.hint')}</div>
-            </aside>
-          ) : null}
-        </div>
+              <button type="submit" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={busy || picking}>
+                {busy
+                  ? <Spinner label={tt(mode === 'create' ? 'panel.creating' : 'panel.unlocking')} />
+                  : <><Icon name={mode === 'create' ? 'plus' : 'unlock'} size={15} /> {tt(mode === 'create' ? 'panel.create' : 'panel.unlock')}</>}
+              </button>
+            </>
+          ) : (
+            <div className="dsh-kdbx-field-hint">{tt('files.chooseHint')}</div>
+          )}
+        </form>
       </div>
-      {confirmDialog}
     </div>
   )
 }
@@ -779,15 +522,11 @@ function VaultWorkspace({
   tt,
   vault,
   config,
-  openVaults,
-  onAdopt,
   onVaultChange,
   onLocked,
-  onShowUnlock,
   onQueueDownload,
-  onRefreshStatus,
   notify,
-  onBack,
+  draftGuardRef,
 }) {
   const vaultId = vault.id
   const [tree, setTree] = useState(null)
@@ -812,11 +551,6 @@ function VaultWorkspace({
   const [generator, setGenerator] = useState(null)
   const [editorDirty, setEditorDirty] = useState(false)
   const [groupDetailsOpen, setGroupDetailsOpen] = useState(false)
-  const [switcherOpen, setSwitcherOpen] = useState(false)
-  const [switcherRecents, setSwitcherRecents] = useState([])
-  const [switcherLoading, setSwitcherLoading] = useState(false)
-  const [switcherBusy, setSwitcherBusy] = useState(false)
-  const [switcherError, setSwitcherError] = useState('')
   const narrow = useNarrowLayout()
   const previousNarrow = useRef(narrow)
   const listRequest = useRef(0)
@@ -943,11 +677,6 @@ function VaultWorkspace({
     () => (groupFilter === 'all' ? null : findTreeNode(tree, groupFilter)),
     [tree, groupFilter],
   )
-  const switcherVaults = useMemo(() => {
-    const list = Array.isArray(openVaults) ? openVaults : []
-    if (list.some((item) => item.id === vaultId)) return list
-    return [vault, ...list]
-  }, [openVaults, vault, vaultId])
   const isTrashFilter = Boolean(recycleId && groupFilter === recycleId)
   const recycleAvailable = Boolean(vault.recycleBinEnabled && recycleId)
 
@@ -967,6 +696,14 @@ function VaultWorkspace({
       danger: true,
     })
   }
+
+  useEffect(() => {
+    if (!draftGuardRef) return undefined
+    draftGuardRef.current = { confirmDiscard: confirmDiscardDraft }
+    return () => {
+      if (draftGuardRef.current) draftGuardRef.current = null
+    }
+  })
 
   async function selectGroup(id) {
     if (id === groupFilter) return
@@ -1132,93 +869,6 @@ function VaultWorkspace({
     await saveNow(false)
   }
 
-  async function openSwitcher() {
-    setSwitcherOpen(true)
-    setSwitcherError('')
-    setSwitcherLoading(true)
-    try {
-      const [items] = await Promise.all([
-        loadRecents().catch(() => []),
-        typeof onRefreshStatus === 'function'
-          ? Promise.resolve().then(() => onRefreshStatus()).catch(() => {})
-          : Promise.resolve(),
-      ])
-      setSwitcherRecents(items)
-    } catch {
-      setSwitcherRecents([])
-    } finally {
-      setSwitcherLoading(false)
-    }
-  }
-
-  async function switchToOpenVault(info) {
-    if (switcherBusy) return
-    if (info.id === vaultId) {
-      setSwitcherOpen(false)
-      return
-    }
-    if (!(await confirmDiscardDraft())) return
-    setSwitcherOpen(false)
-    onAdopt?.(info)
-  }
-
-  async function openRecentFromSwitcher(item) {
-    if (switcherBusy) return
-    const openMatch = findOpenVaultForRecent(openVaults, item)
-    if (openMatch) {
-      await switchToOpenVault(openMatch)
-      return
-    }
-    if (!(await confirmDiscardDraft())) return
-    if (item.hostPath) {
-      setSwitcherOpen(false)
-      onShowUnlock?.(null, {
-        path: item.hostPath,
-        fileName: item.fileName,
-        keyFile: item.hostKeyFile || null,
-        recentId: item.id,
-      })
-      return
-    }
-    setSwitcherBusy(true)
-    setSwitcherError('')
-    try {
-      const { picked, handleCleared } = await resolveRecentFile(item, tt)
-      if (handleCleared) {
-        setSwitcherRecents((current) => current.map((entry) => (
-          entry.id === item.id ? { ...entry, handle: null } : entry
-        )))
-      }
-      if (!picked) return
-      const limit = Number(config && config.maxUploadBytes) || 0
-      if (limit && picked.file.size > limit) {
-        setSwitcherError(tt('errors.uploadTooLarge', { limit: formatBytes(limit) }))
-        return
-      }
-      setSwitcherOpen(false)
-      onShowUnlock?.(picked)
-    } catch (err) {
-      setSwitcherError(describeError(tt, err))
-    } finally {
-      setSwitcherBusy(false)
-    }
-  }
-
-  async function removeSwitcherRecent(id) {
-    try {
-      await removeRecent(id)
-      setSwitcherRecents((current) => current.filter((item) => item.id !== id))
-    } catch {
-      // Removing a recent item is optional bookkeeping.
-    }
-  }
-
-  async function openOtherFromSwitcher() {
-    if (!(await confirmDiscardDraft())) return
-    setSwitcherOpen(false)
-    onShowUnlock?.()
-  }
-
   async function openSettings() {
     const wasDirty = editorDirty
     if (wasDirty && !(await confirmDiscardDraft())) return
@@ -1377,12 +1027,6 @@ function VaultWorkspace({
     setNewGroupOpen(true)
   }
 
-  async function goBack() {
-    if (!onBack) return
-    if (!(await confirmDiscardDraft())) return
-    onBack()
-  }
-
   const countLabel = total > entries.length
     ? tt('toolbar.filtered', { shown: entries.length, total })
     : tt('toolbar.entryCount', { count: total })
@@ -1394,43 +1038,29 @@ function VaultWorkspace({
       })
     : tt('toolbar.search')
 
-  const panelClass = `dsh-kdbx-panel${entry
+  const panelClass = `dsh-kdbx-workspace${entry
     ? ' dsh-kdbx-has-detail'
     : (groupDetailsOpen && selectedTreeNode ? ' dsh-kdbx-show-group-detail' : '')}`
 
   return (
     <div className={panelClass}>
-      <header className="dsh-kdbx-header">
-        <div className="dsh-kdbx-header-left">
-          {onBack ? (
-            <button
-              type="button"
-              className="dsh-kdbx-icon-btn"
-              title={tt('toolbar.back')}
-              aria-label={tt('toolbar.back')}
-              onClick={() => void goBack()}
-            >
-              <Icon name="back" size={16} />
-            </button>
-          ) : null}
-          <div className="dsh-kdbx-header-icon"><Icon name="shield" size={18} /></div>
-          <div className="dsh-kdbx-header-titlewrap">
-            <div className="dsh-kdbx-header-title" title={vault.name || vault.fileName}>
-              <span>{vault.name || vault.fileName || tt('panel.title')}</span>
-              {vault.dirty || editorDirty ? <span className="dsh-kdbx-status-dot">{tt('toolbar.unsaved')}</span> : null}
-              {localFile && localFile.needsDownload ? <span className="dsh-kdbx-status-dot dsh-kdbx-status-dot-accent">{tt('local.pending')}</span> : null}
-            </div>
-            <div
-              className="dsh-kdbx-header-path"
-              title={vault.temporary ? (localFile?.fileName || vault.fileName) : vault.path}
-            >
-              {vault.temporary
-                ? `${localFile?.fileName || vault.fileName || ''} · ${localFile?.handle ? tt('local.deviceFile') : tt('toolbar.browserCopy')}`
-                : vault.path}
-            </div>
+      <div className="dsh-kdbx-vaultbar">
+        <div className="dsh-kdbx-vaultbar-info">
+          <div className="dsh-kdbx-vaultbar-title" title={vault.name || vault.fileName}>
+            <span>{vault.name || vault.fileName || tt('panel.title')}</span>
+            {vault.dirty || editorDirty ? <span className="dsh-kdbx-status-dot">{tt('toolbar.unsaved')}</span> : null}
+            {localFile && localFile.needsDownload ? <span className="dsh-kdbx-status-dot dsh-kdbx-status-dot-accent">{tt('local.pending')}</span> : null}
+          </div>
+          <div
+            className="dsh-kdbx-vaultbar-path"
+            title={vault.temporary ? (localFile?.fileName || vault.fileName) : vault.path}
+          >
+            {vault.temporary
+              ? `${localFile?.fileName || vault.fileName || ''} · ${localFile?.handle ? tt('local.deviceFile') : tt('toolbar.browserCopy')}`
+              : vault.path}
           </div>
         </div>
-        <div className="dsh-kdbx-header-actions">
+        <div className="dsh-kdbx-vaultbar-actions">
           <button
             type="button"
             className="dsh-kdbx-btn dsh-kdbx-btn-primary"
@@ -1451,16 +1081,6 @@ function VaultWorkspace({
               <Icon name="download" size={14} /> {tt('toolbar.saveToDevice')}
             </button>
           ) : null}
-          <button
-            type="button"
-            className="dsh-kdbx-btn"
-            title={tt('toolbar.vaults')}
-            aria-label={tt('toolbar.vaults')}
-            onClick={() => void openSwitcher()}
-          >
-            <Icon name="key" size={14} />
-            <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.vaults')}</span>
-          </button>
           <button
             type="button"
             className="dsh-kdbx-btn"
@@ -1491,7 +1111,7 @@ function VaultWorkspace({
             <Icon name="lock" size={14} /> {tt('toolbar.lock')}
           </button>
         </div>
-      </header>
+      </div>
 
       {error ? (
         <div className="dsh-kdbx-banner dsh-kdbx-banner-error" role="alert">
@@ -1797,102 +1417,6 @@ function VaultWorkspace({
         />
       ) : null}
 
-      {switcherOpen ? (
-        <Modal
-          title={tt('switcher.title')}
-          onClose={() => {
-            if (!switcherBusy) setSwitcherOpen(false)
-          }}
-          tt={tt}
-          wide
-          footer={(
-            <>
-              <button
-                type="button"
-                className="dsh-kdbx-btn"
-                disabled={switcherBusy}
-                onClick={() => setSwitcherOpen(false)}
-              >
-                {tt('common.close')}
-              </button>
-              <button
-                type="button"
-                className="dsh-kdbx-btn dsh-kdbx-btn-primary"
-                disabled={switcherBusy}
-                onClick={() => void openOtherFromSwitcher()}
-              >
-                {tt('switcher.openOther')}
-              </button>
-            </>
-          )}
-        >
-          {switcherError ? <div className="dsh-kdbx-inline-error" role="alert">{switcherError}</div> : null}
-          <section className="dsh-kdbx-switcher-section">
-            <div className="dsh-kdbx-section-title"><span>{tt('panel.openVaults')}</span></div>
-            {switcherVaults.length === 0 ? (
-              <div className="dsh-kdbx-muted">{tt('panel.noVault')}</div>
-            ) : (
-              <div className="dsh-kdbx-switcher-list">
-                {switcherVaults.map((item) => (
-                  <div
-                    className="dsh-kdbx-switcher-row"
-                    key={item.id}
-                    data-current={item.id === vaultId ? 'true' : undefined}
-                  >
-                    <div className="dsh-kdbx-switcher-main">
-                      <span className="dsh-kdbx-recent-icon" aria-hidden="true">
-                        <Icon name="shield" size={17} />
-                      </span>
-                      <div className="dsh-kdbx-switcher-info">
-                        <strong>{item.name || item.fileName || tt('panel.title')}</strong>
-                        <span title={item.temporary ? item.fileName : item.path}>
-                          {item.temporary
-                            ? `${item.fileName || ''} · ${tt('panel.browserSession')}`
-                            : item.path}
-                        </span>
-                      </div>
-                    </div>
-                    {item.id === vaultId ? (
-                      <span className="dsh-kdbx-badge dsh-kdbx-badge-accent">{tt('switcher.current')}</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="dsh-kdbx-btn dsh-kdbx-btn-small"
-                        disabled={switcherBusy}
-                        onClick={() => void switchToOpenVault(item)}
-                      >
-                        {tt('panel.useVault')}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-          <section className="dsh-kdbx-switcher-section">
-            <div className="dsh-kdbx-section-title"><span>{tt('recent.title')}</span></div>
-            {switcherLoading ? (
-              <Spinner label={tt('switcher.loading')} />
-            ) : switcherRecents.length === 0 ? (
-              <div className="dsh-kdbx-muted">{tt('switcher.noRecent')}</div>
-            ) : (
-              <div className="dsh-kdbx-switcher-recents">
-                {switcherRecents.map((item) => (
-                  <RecentRow
-                    key={item.id}
-                    tt={tt}
-                    item={item}
-                    openVault={findOpenVaultForRecent(switcherVaults, item)}
-                    disabled={switcherBusy}
-                    onOpen={() => void openRecentFromSwitcher(item)}
-                    onRemove={() => void removeSwitcherRecent(item.id)}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-        </Modal>
-      ) : null}
       {confirmDialog}
     </div>
   )
@@ -1911,7 +1435,19 @@ function KdbxApp({ tt, onBack }) {
   const [downloadBusy, setDownloadBusy] = useState(false)
   const [pendingFile, setPendingFile] = useState(null)
   const [pendingHostTarget, setPendingHostTarget] = useState(null)
+  const [recents, setRecents] = useState([])
+  const [workspaceFiles, setWorkspaceFiles] = useState([])
+  const [workspaceRoot, setWorkspaceRoot] = useState('')
+  const [workspaceLoading, setWorkspaceLoading] = useState(false)
+  const [workspaceError, setWorkspaceError] = useState('')
+  const [hiddenPaths, setHiddenPaths] = useState(() => new Set(loadHiddenFiles()))
+  const [uploading, setUploading] = useState(false)
+  const [switching, setSwitching] = useState(false)
   const toastTimer = useRef(null)
+  const draftGuardRef = useRef(null)
+  const vaultRef = useRef(null)
+  const selectionTokenRef = useRef(0)
+  vaultRef.current = vault
 
   const notify = useCallback((message) => {
     if (!message) return
@@ -1939,20 +1475,49 @@ function KdbxApp({ tt, onBack }) {
     const res = stripOk(await post('status'))
     setConfig(res.config || {})
     setOpenVaults(res.vaults || [])
+    if (res.config && res.config.workspacesRoot) setWorkspaceRoot(res.config.workspacesRoot)
     return res
+  }, [])
+
+  const loadWorkspaceFiles = useCallback(async () => {
+    setWorkspaceLoading(true)
+    try {
+      const res = stripOk(await post('listWorkspaceVaults'))
+      setWorkspaceFiles(res.files || [])
+      if (res.root) setWorkspaceRoot(res.root)
+      setWorkspaceError('')
+      return res
+    } catch (err) {
+      setWorkspaceError(describeError(tt, err))
+      return null
+    } finally {
+      setWorkspaceLoading(false)
+    }
+  }, [tt])
+
+  const refreshRecents = useCallback(() => {
+    loadRecents().then(setRecents).catch(() => {})
   }, [])
 
   useEffect(() => {
     let alive = true
     ;(async () => {
       try {
-        const res = await loadStatus()
+        const [res, listed] = await Promise.all([loadStatus(), loadWorkspaceFiles()])
         if (!alive) return
         const vaults = res.vaults || []
         if (vaults.length > 0) {
           const first = vaults[vaults.length - 1]
           rememberTempVault(first)
           setVault(first)
+        } else {
+          const files = (listed && listed.files) || []
+          const hidden = new Set(loadHiddenFiles())
+          const firstFile = files.find((file) => !hidden.has(file.path) && file.source === 'workspaces')
+            || files.find((file) => !hidden.has(file.path))
+          if (firstFile) {
+            setPendingHostTarget({ path: firstFile.path, fileName: firstFile.fileName, keyFile: null })
+          }
         }
       } catch (err) {
         if (alive) setBootError(describeError(tt, err))
@@ -1960,51 +1525,268 @@ function KdbxApp({ tt, onBack }) {
         if (alive) setBooting(false)
       }
     })()
+    refreshRecents()
     return () => { alive = false }
-  }, [loadStatus, tt, rememberTempVault])
+  }, [loadStatus, loadWorkspaceFiles, refreshRecents, tt, rememberTempVault])
 
   const handleOpened = useCallback((info) => {
     rememberTempVault(info)
     setVault(info)
     setUnlockError('')
+    setPendingFile(null)
+    setPendingHostTarget(null)
     setOpenVaults((current) => {
       const others = current.filter((item) => item.id !== info.id)
       return [...others, info]
     })
-  }, [rememberTempVault])
+    refreshRecents()
+    void loadWorkspaceFiles()
+  }, [rememberTempVault, refreshRecents, loadWorkspaceFiles])
 
   const handleAdopt = useCallback((info) => {
     if (info && info.temporary) rememberTempVault(info)
     else if (info && info.id) forgetLocalFile(info.id)
     setVault(info)
     setUnlockError('')
+    setPendingFile(null)
+    setPendingHostTarget(null)
   }, [rememberTempVault])
 
   const handleLocked = useCallback((message) => {
+    const locked = vaultRef.current
     setVault(null)
     setUnlockError(typeof message === 'string' ? message : '')
+    if (locked && !locked.temporary && locked.path) {
+      setPendingFile(null)
+      setPendingHostTarget({
+        path: locked.path,
+        fileName: locked.fileName || fileNameOf(locked.path),
+        keyFile: locked.keyFile?.path || null,
+      })
+    } else {
+      setPendingHostTarget(null)
+      setPendingFile(null)
+    }
     void loadStatus().catch(() => {})
-  }, [loadStatus])
-
-  const handleShowUnlock = useCallback((file, hostTarget) => {
-    setPendingFile(file || null)
-    setPendingHostTarget(hostTarget || null)
-    setVault(null)
-    setUnlockError('')
-    void loadStatus().catch(() => {})
-  }, [loadStatus])
-
-  const handleInitialFileConsumed = useCallback(() => {
-    setPendingFile(null)
-  }, [])
-
-  const handleInitialHostConsumed = useCallback(() => {
-    setPendingHostTarget(null)
-  }, [])
+    void loadWorkspaceFiles()
+  }, [loadStatus, loadWorkspaceFiles])
 
   const handleVaultChange = useCallback((info) => {
     setVault((current) => (current ? { ...current, ...info } : info))
   }, [])
+
+  const confirmLeaveCurrent = useCallback(async () => {
+    const guard = draftGuardRef.current
+    if (guard && typeof guard.confirmDiscard === 'function') {
+      return Boolean(await guard.confirmDiscard())
+    }
+    return true
+  }, [])
+
+  const allOpenVaults = useMemo(() => {
+    const list = [...openVaults]
+    if (vault && !list.some((item) => item.id === vault.id)) list.push(vault)
+    return list
+  }, [openVaults, vault])
+
+  const visibleFiles = useMemo(
+    () => workspaceFiles.filter((file) => !hiddenPaths.has(file.path)),
+    [workspaceFiles, hiddenPaths],
+  )
+
+  const fileOptions = useMemo(() => {
+    const options = []
+    const add = (value, label) => {
+      if (!options.some((option) => option.value === value)) options.push({ value, label })
+    }
+    const seenPaths = new Set()
+    for (const file of workspaceFiles) {
+      const isHidden = hiddenPaths.has(file.path)
+      const open = allOpenVaults.find((item) => item.path === file.path)
+      const isPending = pendingHostTarget && pendingHostTarget.path === file.path
+      if (isHidden && !open && !isPending) continue
+      const base = file.source === 'plugin'
+        ? `${file.fileName} · ${tt('files.plugin')}`
+        : (file.relative || file.fileName)
+      if (open) add(`open:${open.id}`, `${base} · ${tt('files.unlocked')}`)
+      else add(`host:${file.path}`, base)
+      seenPaths.add(file.path)
+    }
+    for (const item of allOpenVaults) {
+      if (item.path && seenPaths.has(item.path)) continue
+      const label = `${item.fileName || item.name || tt('panel.title')}${item.temporary ? ` · ${tt('files.device')}` : ''} · ${tt('files.unlocked')}`
+      add(`open:${item.id}`, label)
+      if (item.path) seenPaths.add(item.path)
+    }
+    if (pendingHostTarget && !seenPaths.has(pendingHostTarget.path)) {
+      add(`host:${pendingHostTarget.path}`, pendingHostTarget.fileName || fileNameOf(pendingHostTarget.path))
+      seenPaths.add(pendingHostTarget.path)
+    }
+    if (pendingFile) add('local', `${pendingFile.fileName} · ${tt('files.device')}`)
+    for (const item of recents) {
+      if (item.hostPath && seenPaths.has(item.hostPath)) continue
+      if (findOpenVaultForRecent(allOpenVaults, item)) continue
+      add(`recent:${item.id}`, `${item.fileName}${item.hostPath ? '' : ` · ${tt('files.recent')}`}`)
+      if (item.hostPath) seenPaths.add(item.hostPath)
+    }
+    return options
+  }, [workspaceFiles, hiddenPaths, allOpenVaults, pendingHostTarget, pendingFile, recents, tt])
+
+  let selectedKey = ''
+  if (vault) selectedKey = `open:${vault.id}`
+  else if (pendingHostTarget) selectedKey = `host:${pendingHostTarget.path}`
+  else if (pendingFile) selectedKey = 'local'
+
+  async function activateOpenVault(match) {
+    if (vault && match.id === vault.id) return
+    if (!(await confirmLeaveCurrent())) return
+    handleAdopt(match)
+  }
+
+  async function openHostTarget(target, recentId) {
+    if (!(await confirmLeaveCurrent())) return false
+    const token = ++selectionTokenRef.current
+    setUnlockError('')
+    setPendingFile(null)
+    setPendingHostTarget({
+      path: target.path,
+      fileName: target.fileName || fileNameOf(target.path),
+      keyFile: target.keyFile || null,
+      recentId,
+    })
+    setVault(null)
+    void loadStatus().then((res) => {
+      if (selectionTokenRef.current !== token || vaultRef.current) return
+      const openMatch = (res.vaults || []).find((item) => item.path === target.path)
+      if (!openMatch) return
+      setPendingHostTarget(null)
+      setPendingFile(null)
+      setVault(openMatch)
+      setUnlockError('')
+    }).catch(() => {})
+    return true
+  }
+
+  async function handleSelectValue(value) {
+    if (!value || value === 'local') return
+    selectionTokenRef.current += 1
+    if (value.startsWith('open:')) {
+      const id = value.slice(5)
+      const match = allOpenVaults.find((item) => item.id === id)
+      if (match) await activateOpenVault(match)
+      return
+    }
+    if (value.startsWith('host:')) {
+      const path = value.slice(5)
+      const openMatch = allOpenVaults.find((item) => item.path === path)
+      if (openMatch) {
+        await activateOpenVault(openMatch)
+        return
+      }
+      const meta = workspaceFiles.find((file) => file.path === path)
+        || (pendingHostTarget && pendingHostTarget.path === path ? pendingHostTarget : null)
+      await openHostTarget({
+        path,
+        fileName: meta?.fileName || fileNameOf(path),
+        keyFile: meta?.keyFile || null,
+      })
+      return
+    }
+    if (value.startsWith('recent:')) {
+      const id = value.slice(7)
+      const item = recents.find((entry) => entry.id === id)
+      if (!item) return
+      const openMatch = findOpenVaultForRecent(allOpenVaults, item)
+      if (openMatch) {
+        await activateOpenVault(openMatch)
+        return
+      }
+      if (item.hostPath) {
+        await openHostTarget({
+          path: item.hostPath,
+          fileName: item.fileName,
+          keyFile: item.hostKeyFile || null,
+        }, item.id)
+        return
+      }
+      if (!(await confirmLeaveCurrent())) return
+      setSwitching(true)
+      setUnlockError('')
+      try {
+        const { picked, handleCleared } = await resolveRecentFile(item, tt)
+        if (handleCleared) {
+          setRecents((current) => current.map((entry) => (
+            entry.id === item.id ? { ...entry, handle: null } : entry
+          )))
+        }
+        if (!picked) return
+        const limit = Number(config && config.maxUploadBytes) || 0
+        if (limit && picked.file.size > limit) {
+          setUnlockError(tt('errors.uploadTooLarge', { limit: formatBytes(limit) }))
+          return
+        }
+        setPendingHostTarget(null)
+        setPendingFile(picked)
+        setVault(null)
+      } catch (err) {
+        setUnlockError(describeError(tt, err))
+      } finally {
+        setSwitching(false)
+      }
+    }
+  }
+
+  async function handleUpload() {
+    if (uploading) return
+    setUploading(true)
+    try {
+      const selected = await pickLocalFile({
+        description: tt('local.kdbxDescription'),
+        extensions: ['.kdbx'],
+      })
+      if (!selected) return
+      const limit = Number(config && config.maxUploadBytes) || 0
+      if (limit && selected.file.size > limit) {
+        notify(tt('errors.uploadTooLarge', { limit: formatBytes(limit) }))
+        return
+      }
+      const dataBase64 = await readFileBase64(selected.file)
+      const res = stripOk(await post('uploadWorkspaceVault', {
+        fileName: selected.fileName,
+        dataBase64,
+      }))
+      const file = res.file
+      if (!file || !file.path) throw new Error('Upload did not return a file path')
+      setHiddenPaths((current) => {
+        if (!current.has(file.path)) return current
+        const next = new Set(current)
+        next.delete(file.path)
+        saveHiddenFiles([...next])
+        return next
+      })
+      await loadWorkspaceFiles()
+      notify(tt('files.uploaded', { name: file.fileName }))
+      await openHostTarget({ path: file.path, fileName: file.fileName, keyFile: null })
+    } catch (err) {
+      notify(describeError(tt, err))
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  function hideWorkspaceFile(path) {
+    setHiddenPaths((current) => {
+      if (current.has(path)) return current
+      const next = new Set(current)
+      next.add(path)
+      saveHiddenFiles([...next])
+      return next
+    })
+  }
+
+  function restoreHiddenFiles() {
+    setHiddenPaths(new Set(saveHiddenFiles([])))
+  }
 
   const downloadPrompt = downloadQueue[0] || null
 
@@ -2062,10 +1844,9 @@ function KdbxApp({ tt, onBack }) {
               onClick={() => {
                 setBootError('')
                 setBooting(true)
-                loadStatus().then((res) => {
-                  setConfig(res.config || {})
-                  setOpenVaults(res.vaults || [])
-                }).catch((err) => setBootError(describeError(tt, err))).finally(() => setBooting(false))
+                Promise.all([loadStatus(), loadWorkspaceFiles()])
+                  .catch((err) => setBootError(describeError(tt, err)))
+                  .finally(() => setBooting(false))
               }}
             >
               {tt('common.retry')}
@@ -2079,73 +1860,164 @@ function KdbxApp({ tt, onBack }) {
   return (
     <div className="dsh-kdbx-shell">
       <style>{STYLES}</style>
-      {vault ? (
-        <VaultWorkspace
-          key={vault.id}
-          tt={tt}
-          vault={vault}
-          config={config}
-          openVaults={openVaults}
-          onAdopt={handleAdopt}
-          onVaultChange={handleVaultChange}
-          onLocked={handleLocked}
-          onShowUnlock={handleShowUnlock}
-          onQueueDownload={queueDownload}
-          onRefreshStatus={() => loadStatus().catch(() => {})}
-          notify={notify}
-          onBack={onBack}
-        />
-      ) : (
-        <UnlockView
-          tt={tt}
-          config={config}
-          initialVaults={openVaults}
-          initialError={unlockError}
-          initialLocalFile={pendingFile}
-          onInitialFileConsumed={handleInitialFileConsumed}
-          initialHostTarget={pendingHostTarget}
-          onInitialHostConsumed={handleInitialHostConsumed}
-          onOpened={handleOpened}
-          onAdopt={handleAdopt}
-          onRefreshStatus={() => loadStatus().catch((err) => setUnlockError(describeError(tt, err)))}
-          onBack={onBack}
-        />
-      )}
-      {downloadPrompt ? (
-        <Modal
-          title={tt('download.title')}
-          onClose={dismissDownloadPrompt}
-          tt={tt}
-          footer={(
-            <>
-              <button type="button" className="dsh-kdbx-btn" disabled={downloadBusy} onClick={dismissDownloadPrompt}>
-                {tt('download.close')}
-              </button>
-              <button
-                type="button"
-                className="dsh-kdbx-btn dsh-kdbx-btn-primary"
-                disabled={downloadBusy}
-                onClick={() => void confirmDownloadPrompt()}
+      <div className="dsh-kdbx-panel">
+        <header className="dsh-kdbx-topbar">
+          <div className="dsh-kdbx-topbar-main">
+            <div className="dsh-kdbx-topbar-left">
+              {onBack ? (
+                <button
+                  type="button"
+                  className="dsh-kdbx-icon-btn"
+                  title={tt('panel.back')}
+                  aria-label={tt('panel.back')}
+                  onClick={onBack}
+                >
+                  <Icon name="back" size={16} />
+                </button>
+              ) : null}
+              <span className="dsh-kdbx-topbar-brand" aria-hidden="true"><Icon name="shield" size={16} /></span>
+              <select
+                className="dsh-kdbx-vault-select"
+                aria-label={tt('files.selectPlaceholder')}
+                value={selectedKey}
+                disabled={switching}
+                onChange={(event) => void handleSelectValue(event.target.value)}
               >
-                {downloadBusy ? <Spinner label={tt('common.saving')} /> : tt('download.save')}
-              </button>
-            </>
-          )}
-        >
-          {downloadError ? <div className="dsh-kdbx-inline-error" role="alert">{downloadError}</div> : null}
-          <p className="dsh-kdbx-confirm-text">
-            {downloadPrompt.message || tt('download.vaultHint', { name: downloadPrompt.fileName })}
-          </p>
-          <div className="dsh-kdbx-file-card">
-            <span className="dsh-kdbx-file-icon"><Icon name="download" size={17} /></span>
-            <div className="dsh-kdbx-file-meta">
-              <strong>{downloadPrompt.fileName}</strong>
-              <span>{tt('local.deviceFile')}</span>
+                {!selectedKey ? <option value="">{tt('files.selectPlaceholder')}</option> : null}
+                {fileOptions.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="dsh-kdbx-workspace-bar">
+              <div className="dsh-kdbx-workspace-head">
+                <span className="dsh-kdbx-workspace-title">{tt('files.title')}</span>
+                <span className="dsh-kdbx-workspace-path" title={workspaceRoot}>{workspaceRoot}</span>
+                <button
+                  type="button"
+                  className="dsh-kdbx-btn dsh-kdbx-btn-small"
+                  title={tt('files.refreshTitle', { root: workspaceRoot })}
+                  disabled={workspaceLoading}
+                  onClick={() => void loadWorkspaceFiles()}
+                >
+                  <Icon name="refresh" size={12} /> {tt('files.refresh')}
+                </button>
+                <button
+                  type="button"
+                  className="dsh-kdbx-btn dsh-kdbx-btn-small"
+                  disabled={uploading}
+                  onClick={() => void handleUpload()}
+                >
+                  {uploading
+                    ? <Spinner label={tt('files.uploading')} />
+                    : <><Icon name="upload" size={12} /> {tt('files.upload')}</>}
+                </button>
+              </div>
+              {workspaceError ? <div className="dsh-kdbx-workspace-empty" role="alert">{workspaceError}</div> : null}
+              <div className="dsh-kdbx-workspace-files">
+                {workspaceLoading && workspaceFiles.length === 0 ? (
+                  <span className="dsh-kdbx-workspace-empty">{tt('files.loading')}</span>
+                ) : visibleFiles.length === 0 ? (
+                  <span className="dsh-kdbx-workspace-empty">{tt('files.empty')}</span>
+                ) : visibleFiles.map((file) => {
+                  const open = allOpenVaults.find((item) => item.path === file.path)
+                  const current = Boolean(
+                    (vault && vault.path === file.path)
+                    || (pendingHostTarget && pendingHostTarget.path === file.path),
+                  )
+                  const label = file.source === 'plugin'
+                    ? `${file.fileName} · ${tt('files.plugin')}`
+                    : (file.relative || file.fileName)
+                  return (
+                    <span className="dsh-kdbx-file-pill" data-current={current ? 'true' : undefined} key={file.path}>
+                      <button
+                        type="button"
+                        className="dsh-kdbx-file-pill-main"
+                        title={file.path}
+                        onClick={() => void handleSelectValue(open ? `open:${open.id}` : `host:${file.path}`)}
+                      >
+                        <Icon name={open ? 'unlock' : 'file'} size={12} />
+                        <span>{label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="dsh-kdbx-file-pill-remove"
+                        title={tt('files.remove')}
+                        aria-label={`${tt('files.remove')} ${file.fileName}`}
+                        onClick={() => hideWorkspaceFile(file.path)}
+                      >
+                        <Icon name="close" size={12} />
+                      </button>
+                    </span>
+                  )
+                })}
+              </div>
+              {hiddenPaths.size > 0 ? (
+                <button type="button" className="dsh-kdbx-workspace-restore" onClick={restoreHiddenFiles}>
+                  {tt('files.restore', { count: hiddenPaths.size })}
+                </button>
+              ) : null}
             </div>
           </div>
-        </Modal>
-      ) : null}
-      <Toast message={toast} />
+        </header>
+        {vault ? (
+          <VaultWorkspace
+            key={vault.id}
+            tt={tt}
+            vault={vault}
+            config={config}
+            onVaultChange={handleVaultChange}
+            onLocked={handleLocked}
+            onQueueDownload={queueDownload}
+            notify={notify}
+            draftGuardRef={draftGuardRef}
+          />
+        ) : (
+          <UnlockView
+            tt={tt}
+            config={config}
+            initialError={unlockError}
+            initialLocalFile={pendingFile}
+            initialHostTarget={pendingHostTarget}
+            onOpened={handleOpened}
+          />
+        )}
+        {downloadPrompt ? (
+          <Modal
+            title={tt('download.title')}
+            onClose={dismissDownloadPrompt}
+            tt={tt}
+            footer={(
+              <>
+                <button type="button" className="dsh-kdbx-btn" disabled={downloadBusy} onClick={dismissDownloadPrompt}>
+                  {tt('download.close')}
+                </button>
+                <button
+                  type="button"
+                  className="dsh-kdbx-btn dsh-kdbx-btn-primary"
+                  disabled={downloadBusy}
+                  onClick={() => void confirmDownloadPrompt()}
+                >
+                  {downloadBusy ? <Spinner label={tt('common.saving')} /> : tt('download.save')}
+                </button>
+              </>
+            )}
+          >
+            {downloadError ? <div className="dsh-kdbx-inline-error" role="alert">{downloadError}</div> : null}
+            <p className="dsh-kdbx-confirm-text">
+              {downloadPrompt.message || tt('download.vaultHint', { name: downloadPrompt.fileName })}
+            </p>
+            <div className="dsh-kdbx-file-card">
+              <span className="dsh-kdbx-file-icon"><Icon name="download" size={17} /></span>
+              <div className="dsh-kdbx-file-meta">
+                <strong>{downloadPrompt.fileName}</strong>
+                <span>{tt('local.deviceFile')}</span>
+              </div>
+            </div>
+          </Modal>
+        ) : null}
+        <Toast message={toast} />
+      </div>
     </div>
   )
 }

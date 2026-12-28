@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clearRecents, loadRecents, recordRecent, removeRecent, updateRecentHostKeyFile } from '../src/recents.js'
+import {
+  clearRecents,
+  loadHiddenFiles,
+  loadRecents,
+  recordRecent,
+  removeRecent,
+  saveHiddenFiles,
+  updateRecentHostKeyFile,
+} from '../src/recents.js'
 
 const storage = new Map()
 globalThis.window = {
@@ -63,6 +71,13 @@ test('recent databases keep at most ten entries', async () => {
   assert.equal(listed[0].fileName, 'vault-11.kdbx')
   assert.equal(listed[listed.length - 1].fileName, 'vault-2.kdbx')
   await clearRecents()
+})
+
+test('hidden workspace file paths persist and can be restored', () => {
+  assert.deepEqual(saveHiddenFiles(['/home/me/Workspaces/a.kdbx', '/home/me/Workspaces/a.kdbx', '']), ['/home/me/Workspaces/a.kdbx'])
+  assert.deepEqual(loadHiddenFiles(), ['/home/me/Workspaces/a.kdbx'])
+  assert.deepEqual(saveHiddenFiles([]), [])
+  assert.deepEqual(loadHiddenFiles(), [])
 })
 
 test('host vault recents are tracked separately from browser files', async () => {

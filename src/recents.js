@@ -1,10 +1,34 @@
 const STORAGE_KEY = 'dsh-kdbx.recents.v2'
+const HIDDEN_KEY = 'dsh-kdbx.hidden-files.v1'
 const DB_NAME = 'dsh-kdbx'
 const HANDLE_STORE = 'file-handles'
 const MAX_RECENTS = 10
 
 let metaCache
 let dbPromise
+
+export function loadHiddenFiles() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return []
+    const parsed = JSON.parse(window.localStorage.getItem(HIDDEN_KEY) || '[]')
+    if (!Array.isArray(parsed)) return []
+    return [...new Set(parsed.filter((item) => typeof item === 'string' && item.trim() !== ''))]
+  } catch {
+    return []
+  }
+}
+
+export function saveHiddenFiles(paths) {
+  const list = [...new Set((Array.isArray(paths) ? paths : []).filter((item) => typeof item === 'string' && item.trim() !== ''))]
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(HIDDEN_KEY, JSON.stringify(list))
+    }
+  } catch {
+    // Hiding files remains effective for this page when storage is unavailable.
+  }
+  return list
+}
 
 function newId() {
   try {

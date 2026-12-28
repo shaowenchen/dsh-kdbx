@@ -28,6 +28,14 @@ Unlock a `.kdbx` file in the panel, then view, search, and edit entries. TOTP co
   no browser download; generated or selected key files are stored in the same
   directory. Existing files opened from the browser remain temporary work
   copies and are written back or downloaded.
+- **Local Workspaces file list:** the single-page panel puts a vault dropdown at
+  the top left for switching files. The right side reads `.kdbx` files from the
+  local `~/Workspaces` directory (configurable through `workspacesRoot`) plus the
+  plugin vault directory, lets you upload `.kdbx` files into that local
+  directory, and removes entries from the list without deleting the files on
+  disk (removed entries can be restored on the page). The unlock form or
+  group/entry manager is shown directly below; there is no separate unlock page
+  or **Vaults & history** modal.
 - **File selection:** files are chosen from the device that runs the browser,
   so the panel works when the DSH Host is on another machine. Desktop Chromium
   can write saves back through a file handle; mobile and other browsers use the
@@ -96,13 +104,12 @@ under `lib/vendor/kdbxweb.mjs`. The only peer dependency is
 
 Open **KDBX** in the left sidebar.
 
-1. Choose **Open KDBX file** to pick a `.kdbx` file from the device running this
-   browser, then enter the master password and, optionally, choose a key file.
-   Choose **Unlock**. The file bytes are uploaded to a private temporary work
-   copy on the DSH Host; the original file is not modified until you save.
-   Previously opened databases appear in the **Recent databases** panel; click
-   one to reselect a browser file or open a Host vault with its password, or
-   remove it with the close button.
+1. Pick a `.kdbx` file from the dropdown at the top left (or use **Upload file**
+   on the right to upload a file from the browser's device into the local
+   Workspaces directory), enter the master password and, optionally, choose a
+   key file. Choose **Unlock**. Host-path vaults read and write the local file
+   directly; existing temporary browser files keep their write-back/download
+   behavior.
 2. Or choose **New vault**, set the database name, then set the password and
    choose or generate a key file. The new database and any selected/generated
    key file are stored on the DSH Host in `$DSH_HOME/kdbx-vaults`; nothing needs
@@ -110,9 +117,9 @@ Open **KDBX** in the left sidebar.
 3. Browser-uploaded sessions keep the master password in Host memory only;
    there is no remember option because locking removes their temporary copy.
    Vaults created in the panel stay on the Host after locking and can be
-   reopened from **Recent databases** with their password. The unlock screen
-   also summarizes the active agent permissions: reveal, mutations and raw
-   password arguments.
+   reopened from the top dropdown or recent records with their password. The
+   unlock screen also summarizes the active agent permissions: reveal,
+   mutations and raw password arguments.
 4. Browse the group tree, search entries, and select an entry or group. Be careful:
    **New entry** and **New group** create and save a placeholder immediately, and
    **Save entry** / **Save group** persist typed edits. Attachment uploads and
@@ -140,11 +147,12 @@ linked to a writable local handle or is only a temporary browser copy.
 directly to the Host file, and show no download prompt. Their key files are
 stored with them on the Host and reused when reopening.
 
-Use **Vaults** in the header to open **Vaults & history**: it lists currently
-unlocked vaults for instant switching and the recent databases list for history.
-Choosing a recent database that is already unlocked switches to it; otherwise
-the unlock screen opens with that file preselected. **Open another file…**
-returns to the unlock screen without locking the current session.
+The top-left dropdown lists unlocked vaults, local Workspaces files, plugin
+vault-directory files, and recent records; choosing an unlocked file switches
+directly, while a locked file shows its unlock form below. The close button on
+a file in the right list only hides it from the list (stored in browser local
+storage) and can be restored with **Restore removed**; it does not delete the
+file on disk.
 
 For Host-path vaults (for example those opened by agent tools or created in the
 panel), a file changed on disk after unlock makes saving fail and offers
@@ -177,6 +185,7 @@ Change these defaults with an `id: dsh-kdbx` override in the profile's
     allowPasswordInTools: false
     allowedRoots:
       - /home/me/vaults
+    workspacesRoot: ~/Workspaces
 ```
 
 | Field | Default | Meaning |
@@ -187,6 +196,7 @@ Change these defaults with an `id: dsh-kdbx` override in the profile's
 | `allowAgentMutations` | `true` | Let agent tools create/edit/delete vault content. |
 | `allowPasswordInTools` | `false` | Accept raw master passwords as tool arguments. Keep off to avoid writing passwords into session logs. |
 | `allowedRoots` | `[]` | Optional directory allow-list for Host KDBX and key-file paths used by tools/API. Empty means any path chosen by the user or tools is allowed. |
+| `workspacesRoot` | `~/Workspaces` | Local directory scanned for `.kdbx` files; uploaded files are written here. A missing directory is skipped during scans and created on upload. |
 | `maxAttachmentBytes` | `26214400` (25 MiB) | Attachment size limit. |
 | `maxFileBytes` | `268435456` (256 MiB) | KDBX file size read limit. |
 | `maxUploadBytes` | `67108864` (64 MiB) | KDBX file size accepted when a browser uploads a local file. The body is base64-encoded JSON, so the actual request is larger. |

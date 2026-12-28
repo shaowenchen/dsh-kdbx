@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApiHandler } from '../lib/api.js'
@@ -382,4 +382,85 @@ test('uploaded data respects the upload limit and temporary files are cleaned on
   await assert.rejects(stat(disposed.path))
   await assert.rejects(stat(tempDir))
   assert.equal((await stat(persistentPath)).mode & 0o777, 0o600)
+})
+
+test('workspaces listing, upload and key-file base64 unlock', async (t) => {
+  const { dir, store, vaultRoot } = await setup(t)
+  const workspacesRoot = join(dir, 'Workspaces')
+  store.workspacesRoot = workspacesRoot
+  store.config.workspacesRoot = workspacesRoot
+
+  const empty = await store.listWorkspaceVaults()
+  assert.equal(empty.root, workspacesRoot)
+  assert.equal(empty.vaultDir, vaultRoot)
+  assert.deepEqual(empty.files, [])
+
+  const bytes = await hostVaultBytes(dir, 'master', ['Uploaded entry'])
+  const first = await store.uploadWorkspaceVault({
+    fileName: 'imported.kdbx',
+    dataBase64: bytes.toString('base64'),
+  })
+  assert.equal(first.file.fileName, 'imported.kdbx')
+  assert.equal(first.file.relative, 'imported.kdbx')
+  assert.equal(first.file.source, 'workspaces')
+  assert.ok(first.file.path.startsWith(workspacesRoot))
+  assert.equal((await stat(first.file.path)).mode & 0o777, 0o600)
+  assert.deepEqual(await readFile(first.file.path), bytes)
+
+  const second = await store.uploadWorkspaceVault({
+    fileName: 'imported.kdbx',
+    dataBase64: bytes.toString('base64'),
+  })
+  assert.equal(second.file.fileName, 'imported-2.kdbx')
+
+  await mkdir(join(workspacesRoot, 'ai'), { recursive: true })
+  await writeFile(join(workspacesRoot, 'ai', 'wps.kdbx'), bytes)
+  await writeFile(join(workspacesRoot, 'notes.txt'), 'not a vault')
+  await assert.rejects(
+    store.uploadWorkspaceVault({ fileName: 'bad.kdbx', dataBase64: Buffer.from('nope').toString('base64') }),
+    (error) => error.code === 'not-kdbx',
+  )
+
+  const listed = await store.listWorkspaceVaults()
+  assert.deepEqual(
+    listed.files.map((file) => file.relative),
+    ['ai/wps.kdbx', 'imported-2.kdbx', 'imported.kdbx'],
+  )
+  const nested = listed.files.find((file) => file.relative === 'ai/wps.kdbx')
+  assert.equal(nested.workspace, 'ai')
+  assert.equal(nested.source, 'workspaces')
+
+  const keyedPath = join(workspacesRoot, 'keyed.kdbx')
+  const keyPath = join(workspacesRoot, 'keyed.key')
+  const keyed = await store.create({
+    path: keyedPath,
+    name: 'Keyed',
+    password: 'pw',
+    generateKeyFile: true,
+    keyFile: keyPath,
+  })
+  await store.lock({ vault: keyed.id })
+  const keyBase64 = (await readFile(keyPath)).toString('base64')
+  const reopened = await store.unlock({
+    path: keyedPath,
+    password: 'pw',
+    keyFileBase64: keyBase64,
+    allowSaved: false,
+  })
+  assert.equal(reopened.path, keyedPath)
+  await store.lock({ vault: reopened.id })
+  await assert.rejects(
+    store.unlock({
+      path: keyedPath,
+      password: 'pw',
+      keyFileBase64: Buffer.from('wrong-key').toString('base64'),
+      allowSaved: false,
+    }),
+    (error) => error.code === 'invalid-credentials',
+  )
+  const apiHandler = createApiHandler(store)
+  const apiListed = await apiCall(apiHandler, { op: 'listWorkspaceVaults' })
+  assert.equal(apiListed.status, 200)
+  assert.equal(apiListed.json.root, workspacesRoot)
+  assert.ok(apiListed.json.files.some((file) => file.relative === 'keyed.kdbx'))
 })
