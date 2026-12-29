@@ -1398,6 +1398,8 @@ function KdbxApp({ tt }) {
   const [switching, setSwitching] = useState(false)
   const [showCreate, setShowCreate] = useState(false)
   const [showPluginSettings, setShowPluginSettings] = useState(false)
+  const [fileMenu, setFileMenu] = useState(null)
+  const [askConfirm, confirmDialog] = useConfirm(tt)
   const toastTimer = useRef(null)
   const draftGuardRef = useRef(null)
   const vaultRef = useRef(null)
@@ -1469,6 +1471,15 @@ function KdbxApp({ tt }) {
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [loadWorkspaceFiles])
+
+  useEffect(() => {
+    if (!fileMenu) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') setFileMenu(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [fileMenu])
 
   useEffect(() => {
     let alive = true
@@ -1718,6 +1729,64 @@ function KdbxApp({ tt }) {
     void loadStatus().catch(() => {})
   }
 
+  function openFileMenuAt(event, file) {
+    event.preventDefault()
+    event.stopPropagation()
+    const isContext = event.type === 'contextmenu'
+    let x
+    let y
+    if (isContext) {
+      x = event.clientX
+      y = event.clientY
+    } else {
+      const rect = event.currentTarget.getBoundingClientRect()
+      x = rect.right
+      y = rect.bottom + 2
+    }
+    const menuWidth = 196
+    const menuHeight = 92
+    if (typeof window !== 'undefined') {
+      x = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8))
+      y = Math.max(8, Math.min(y, window.innerHeight - menuHeight - 8))
+    }
+    setFileMenu({ file, x, y })
+  }
+
+  async function removeVaultFile(file) {
+    const confirmed = await askConfirm({
+      title: tt('files.deleteTitle'),
+      message: tt('files.deleteConfirm', { name: file.fileName }),
+      confirmLabel: tt('files.deleteFile'),
+      danger: true,
+    })
+    if (!confirmed) return
+    setFileMenu(null)
+    try {
+      await post('deleteVaultFile', { path: file.path })
+      if (vaultRef.current && vaultRef.current.path === file.path) {
+        selectionTokenRef.current += 1
+        setVault(null)
+        setPendingHostTarget(null)
+        setPendingFile(null)
+        setUnlockError('')
+        setShowCreate(false)
+      }
+      setOpenVaults((current) => current.filter((item) => item.path !== file.path))
+      setHiddenPaths((current) => {
+        if (!current.has(file.path)) return current
+        const next = new Set(current)
+        next.delete(file.path)
+        saveHiddenFiles([...next])
+        return next
+      })
+      await loadWorkspaceFiles()
+      await loadStatus().catch(() => {})
+      notify(tt('files.deleted', { name: file.fileName }))
+    } catch (err) {
+      notify(describeError(tt, err))
+    }
+  }
+
   function hideWorkspaceFile(path) {
     setHiddenPaths((current) => {
       if (current.has(path)) return current
@@ -1830,7 +1899,12 @@ function KdbxApp({ tt }) {
             ? `${file.fileName} · ${tt('files.plugin')}`
             : (file.relative || file.fileName)
           return (
-            <div className="dsh-kdbx-file-rowwrap" data-current={current ? 'true' : undefined} key={file.path}>
+            <div
+              className="dsh-kdbx-file-rowwrap"
+              data-current={current ? 'true' : undefined}
+              key={file.path}
+              onContextMenu={(event) => openFileMenuAt(event, file)}
+            >
               <button
                 type="button"
                 className="dsh-kdbx-file-row"
@@ -1842,12 +1916,13 @@ function KdbxApp({ tt }) {
               </button>
               <button
                 type="button"
-                className="dsh-kdbx-file-row-remove"
-                title={tt('files.remove')}
-                aria-label={`${tt('files.remove')} ${file.fileName}`}
-                onClick={() => hideWorkspaceFile(file.path)}
+                className="dsh-kdbx-file-row-menu"
+                title={tt('files.moreActions')}
+                aria-label={`${tt('files.moreActions')} ${file.fileName}`}
+                aria-haspopup="menu"
+                onClick={(event) => openFileMenuAt(event, file)}
               >
-                <Icon name="close" size={12} />
+                <Icon name="more" size={14} />
               </button>
             </div>
           )
@@ -1984,6 +2059,42 @@ function KdbxApp({ tt }) {
             onClose={() => setShowPluginSettings(false)}
           />
         ) : null}
+        {fileMenu ? (
+          <div
+            className="dsh-kdbx-menu-layer"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setFileMenu(null)
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              setFileMenu(null)
+            }}
+          >
+            <div className="dsh-kdbx-menu" role="menu" style={{ left: fileMenu.x, top: fileMenu.y }}>
+              <button
+                type="button"
+                role="menuitem"
+                className="dsh-kdbx-menu-item"
+                onClick={() => {
+                  hideWorkspaceFile(fileMenu.file.path)
+                  setFileMenu(null)
+                }}
+              >
+                {tt('files.remove')}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="dsh-kdbx-menu-item"
+                data-danger="true"
+                onClick={() => void removeVaultFile(fileMenu.file)}
+              >
+                {tt('files.deleteFile')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {confirmDialog}
         <Toast message={toast} />
       </div>
     </div>

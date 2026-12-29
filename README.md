@@ -28,14 +28,15 @@ Unlock a `.kdbx` file in the panel, then view, search, and edit entries. TOTP co
   no browser download; generated or selected key files are stored in the same
   directory. Existing files opened from the browser remain temporary work
   copies and are written back or downloaded.
-- **Local Workspaces file list:** the page uses a flat left/right split. The
+- **Local Workspaces file list:** the page uses a flat three-column layout. The
   left sidebar automatically discovers and lists `.kdbx` files from the local
   `~/Workspaces` directory (configurable through `workspacesRoot`) plus the
   plugin vault directory; click a file to switch, and **Discover files** rescans
   on demand. Local Workspaces files are read in place, files uploaded with
   **Upload file** are stored in the plugin vault directory, and list entries can
   be removed without deleting the files on disk (removed entries can be
-  restored on the page). The right side shows the unlock form or the
+  restored on the page) or permanently deleted after confirmation; both actions
+  are available from the row's ⋯ menu or right-click context menu. The right side shows the unlock form or the
   group/entry manager, with **Add** and **Remove** entry actions in its top-right
   corner.
 - **File selection:** files are chosen from the device that runs the browser,

@@ -1035,12 +1035,12 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
 .dsh-kdbx-panel .dsh-kdbx-file-row svg { flex: none; color: var(--dsw-alias-label-tertiary); }
 .dsh-kdbx-panel .dsh-kdbx-file-rowwrap[data-current="true"] .dsh-kdbx-file-row svg { color: var(--dsh-kdbx-accent); }
 .dsh-kdbx-panel .dsh-kdbx-file-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dsh-kdbx-panel .dsh-kdbx-file-row-remove {
+.dsh-kdbx-panel .dsh-kdbx-file-row-menu {
   width: 24px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   padding: 0; border: 0; border-radius: 5px; background: transparent;
   color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); cursor: pointer;
 }
-.dsh-kdbx-panel .dsh-kdbx-file-row-remove:hover {
+.dsh-kdbx-panel .dsh-kdbx-file-row-menu:hover {
   color: var(--dsw-alias-state-error-primary);
   background: var(--dsw-alias-interactive-bg-hover-danger, var(--dsw-alias-interactive-bg-hover));
 }
@@ -1383,7 +1383,7 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
     background: var(--dsh-kdbx-accent-soft);
   }
   .dsh-kdbx-panel .dsh-kdbx-filesidebar .dsh-kdbx-file-row { height: 36px; padding: 0 10px; font-size: 13.5px; }
-  .dsh-kdbx-panel .dsh-kdbx-file-row-remove { width: 32px; height: 36px; }
+  .dsh-kdbx-panel .dsh-kdbx-file-row-menu { width: 32px; height: 36px; }
   .dsh-kdbx-panel .dsh-kdbx-filesidebar .dsh-kdbx-filelist-empty {
     flex-direction: row; align-items: center; padding: 4px 0; white-space: nowrap;
   }
@@ -1437,7 +1437,7 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
   .dsh-kdbx-panel .dsh-kdbx-main .dsh-kdbx-unlock { padding: 14px 12px 24px; }
   .dsh-kdbx-panel .dsh-kdbx-unlock-form > .dsh-kdbx-btn-primary { min-height: 44px; }
   .dsh-kdbx-panel .dsh-kdbx-filesidebar .dsh-kdbx-file-row { height: 38px; }
-  .dsh-kdbx-panel .dsh-kdbx-filesidebar .dsh-kdbx-file-row-remove { height: 38px; width: 34px; }
+  .dsh-kdbx-panel .dsh-kdbx-filesidebar .dsh-kdbx-file-row-menu { height: 38px; width: 34px; }
   .dsh-kdbx-panel .dsh-kdbx-entry-row { padding: 10px 8px; }
   .dsh-kdbx-panel .dsh-kdbx-list-actions .dsh-kdbx-btn { min-height: 34px; }
   .dsh-kdbx-panel .dsh-kdbx-detail-footer .dsh-kdbx-btn { min-height: 38px; }

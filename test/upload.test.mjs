@@ -475,3 +475,30 @@ test('workspaces listing, upload and key-file base64 unlock', async (t) => {
   assert.equal(apiUploaded.json.file.source, 'plugin')
   assert.ok(apiUploaded.json.file.path.startsWith(vaultRoot))
 })
+
+test('deleting a vault file removes the disk file and closes its open session', async (t) => {
+  const { dir, store } = await setup(t)
+  const workspacesRoot = join(dir, 'Workspaces')
+  store.workspacesRoot = workspacesRoot
+  store.config.workspacesRoot = workspacesRoot
+  await mkdir(workspacesRoot, { recursive: true })
+  const bytes = await hostVaultBytes(dir, 'pw')
+  const target = join(workspacesRoot, 'delete-me.kdbx')
+  await writeFile(target, bytes)
+
+  const session = await store.unlock({ path: target, password: 'pw', allowSaved: false })
+  const result = await store.deleteVaultFile({ path: target })
+  assert.equal(result.removed, target)
+  await assert.rejects(stat(target), (error) => error.code === 'ENOENT')
+  assert.equal(store.sessions.has(session.id), false)
+
+  const outside = join(dir, 'outside.kdbx')
+  await writeFile(outside, bytes)
+  await assert.rejects(
+    store.deleteVaultFile({ path: outside }),
+    (error) => error.code === 'path-not-allowed',
+  )
+  const handler = createApiHandler(store)
+  const notFound = await apiCall(handler, { op: 'deleteVaultFile', path: target })
+  assert.equal(notFound.status, 404)
+})

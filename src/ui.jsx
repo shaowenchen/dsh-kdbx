@@ -96,6 +96,13 @@ const ICONS = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" {...STROKE} />,
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.5" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+      <circle cx="19" cy="12" r="1.5" fill="currentColor" />
+    </>
+  ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" {...STROKE} />
