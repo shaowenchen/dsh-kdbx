@@ -1307,6 +1307,13 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
   background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-interactive-bg-hover));
   color: var(--dsw-alias-label-primary);
 }
+.dsh-kdbx-panel .dsh-kdbx-global-actions .dsh-kdbx-global-newvault {
+  color: var(--dsw-alias-brand-primary, var(--dsh-kdbx-accent)); font-weight: 500;
+}
+.dsh-kdbx-panel .dsh-kdbx-global-actions .dsh-kdbx-global-newvault:hover:not(:disabled) {
+  background: var(--dsh-kdbx-accent-soft);
+  color: var(--dsw-alias-brand-primary, var(--dsh-kdbx-accent));
+}
 .dsh-kdbx-panel .dsh-kdbx-sidebar-head {
   flex: none; display: flex; flex-direction: column; gap: 2px;
   padding: 12px 10px 8px;

@@ -112,7 +112,7 @@ Open **KDBX** in the left sidebar.
    directory), enter the master password and, optionally, choose a key file.
    Choose **Unlock**. Local Workspaces files are read in place; existing
    temporary browser files keep their write-back/download behavior.
-2. Or choose **New vault**, set the database name, then set the password and
+2. Or choose **Create a new KDBX vault** in the top-right header, set the database name, then set the password and
    choose or generate a key file. The new database and any selected/generated
    key file are stored on the DSH Host in `$DSH_HOME/kdbx-vaults`; nothing needs
    to be downloaded. The location is shown in the create form.

@@ -170,9 +170,10 @@ function UnlockView({
   initialError,
   initialLocalFile,
   initialHostTarget,
+  createMode = false,
   onOpened,
 }) {
-  const [mode, setMode] = useState('unlock')
+  const mode = createMode ? 'create' : 'unlock'
   const [localFile, setLocalFile] = useState(initialLocalFile || null)
   const [hostTarget, setHostTarget] = useState(initialHostTarget || null)
   const [password, setPassword] = useState('')
@@ -192,7 +193,6 @@ function UnlockView({
 
   useEffect(() => {
     if (!initialLocalFile) return
-    setMode('unlock')
     setLocalFile(initialLocalFile)
     setHostTarget(null)
     setKeyFile(null)
@@ -203,7 +203,6 @@ function UnlockView({
 
   useEffect(() => {
     if (!initialHostTarget) return
-    setMode('unlock')
     setLocalFile(null)
     setHostTarget(initialHostTarget)
     setKeyFile(null)
@@ -215,17 +214,6 @@ function UnlockView({
   useEffect(() => {
     if ((localFile || hostTarget) && mode === 'unlock') passwordRef.current?.focus()
   }, [localFile, hostTarget, mode])
-
-  function swapMode(next) {
-    setMode(next)
-    setError('')
-    setLocalFile(initialLocalFile || null)
-    setHostTarget(next === 'create' ? null : (initialHostTarget || null))
-    setKeyFile(null)
-    setGenerateKeyFile(false)
-    setPassword('')
-    setConfirmPassword('')
-  }
 
   function toggleGenerateKeyFile(checked) {
     setGenerateKeyFile(checked)
@@ -382,26 +370,6 @@ function UnlockView({
           <span title={headDetail}>{headDetail}</span>
         </div>
         {error ? <div className="dsh-kdbx-inline-error" role="alert">{error}</div> : null}
-        <div className="dsh-kdbx-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'unlock'}
-            className={`dsh-kdbx-tab${mode === 'unlock' ? ' dsh-kdbx-tab-active' : ''}`}
-            onClick={() => swapMode('unlock')}
-          >
-            {tt('panel.tabUnlock')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'create'}
-            className={`dsh-kdbx-tab${mode === 'create' ? ' dsh-kdbx-tab-active' : ''}`}
-            onClick={() => swapMode('create')}
-          >
-            {tt('panel.tabCreate')}
-          </button>
-        </div>
         <form className="dsh-kdbx-unlock-form" onSubmit={(event) => void submit(event)}>
           {mode === 'create' ? (
             <>
@@ -1425,6 +1393,7 @@ function KdbxApp({ tt }) {
   const [hiddenPaths, setHiddenPaths] = useState(() => new Set(loadHiddenFiles()))
   const [uploading, setUploading] = useState(false)
   const [switching, setSwitching] = useState(false)
+  const [showCreate, setShowCreate] = useState(false)
   const toastTimer = useRef(null)
   const draftGuardRef = useRef(null)
   const vaultRef = useRef(null)
@@ -1520,6 +1489,7 @@ function KdbxApp({ tt }) {
   const handleOpened = useCallback((info) => {
     rememberTempVault(info)
     setVault(info)
+    setShowCreate(false)
     setUnlockError('')
     setPendingFile(null)
     setPendingHostTarget(null)
@@ -1535,6 +1505,7 @@ function KdbxApp({ tt }) {
     if (info && info.temporary) rememberTempVault(info)
     else if (info && info.id) forgetLocalFile(info.id)
     setVault(info)
+    setShowCreate(false)
     setUnlockError('')
     setPendingFile(null)
     setPendingHostTarget(null)
@@ -1543,6 +1514,7 @@ function KdbxApp({ tt }) {
   const handleLocked = useCallback((message) => {
     const locked = vaultRef.current
     setVault(null)
+    setShowCreate(false)
     setUnlockError(typeof message === 'string' ? message : '')
     if (locked && !locked.temporary && locked.path) {
       setPendingFile(null)
@@ -1591,6 +1563,7 @@ function KdbxApp({ tt }) {
   async function openHostTarget(target, recentId) {
     if (!(await confirmLeaveCurrent())) return false
     const token = ++selectionTokenRef.current
+    setShowCreate(false)
     setUnlockError('')
     setPendingFile(null)
     setPendingHostTarget({
@@ -1614,6 +1587,7 @@ function KdbxApp({ tt }) {
 
   async function handleSelectValue(value) {
     if (!value || value === 'local') return
+    setShowCreate(false)
     selectionTokenRef.current += 1
     if (value.startsWith('open:')) {
       const id = value.slice(5)
@@ -1717,6 +1691,17 @@ function KdbxApp({ tt }) {
     } finally {
       setUploading(false)
     }
+  }
+
+  async function handleNewVault() {
+    if (!(await confirmLeaveCurrent())) return
+    selectionTokenRef.current += 1
+    setShowCreate(true)
+    setUnlockError('')
+    setPendingFile(null)
+    setPendingHostTarget(null)
+    setVault(null)
+    void loadStatus().catch(() => {})
   }
 
   function hideWorkspaceFile(path) {
@@ -1891,6 +1876,13 @@ function KdbxApp({ tt }) {
                 {tt('files.restore', { count: hiddenPaths.size })}
               </button>
             ) : null}
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-global-newvault"
+              onClick={() => void handleNewVault()}
+            >
+              <Icon name="plus" size={12} /> {tt('panel.newVaultAction')}
+            </button>
           </div>
         </header>
         {vault ? (
@@ -1918,6 +1910,7 @@ function KdbxApp({ tt }) {
                 initialError={unlockError}
                 initialLocalFile={pendingFile}
                 initialHostTarget={pendingHostTarget}
+                createMode={showCreate}
                 onOpened={handleOpened}
               />
             </main>
