@@ -192,7 +192,7 @@ Change these defaults with an `id: dsh-kdbx` override in the profile's
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `autoLockMinutes` | `15` | Lock idle vaults after this many minutes; `0` disables. Dirty vaults are saved first when possible. |
+| `autoLockMinutes` | `15` | Lock idle vaults after this many minutes; `0` disables. It can also be changed from the page's top-right **Settings** dialog (saved in browser local storage). Dirty vaults are saved first when possible. |
 | `agentTools` | `true` | Register `kdbx_vault` and `kdbx`. |
 | `allowAgentReveal` | `true` | Let agent tools return protected values/attachment contents when `reveal: true` is requested. |
 | `allowAgentMutations` | `true` | Let agent tools create/edit/delete vault content. |

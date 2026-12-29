@@ -263,3 +263,26 @@ test('native file dialog arguments are passed as separate exec arguments', () =>
   assert.equal(open.some((arg) => arg.startsWith('--save')), false)
   assert.equal(open.some((arg) => arg.startsWith('--file-filter')), false)
 })
+
+test('HTTP API updates the auto-lock setting at runtime', async (t) => {
+  const { store } = await setupStore(t)
+  const handler = createApiHandler(store)
+
+  let result = await apiCall(handler, { op: 'updateSettings', autoLockMinutes: 30 })
+  assert.equal(result.status, 200)
+  assert.equal(result.json.config.autoLockMinutes, 30)
+  assert.equal(store.config.autoLockMinutes, 30)
+
+  result = await apiCall(handler, { op: 'updateSettings', autoLockMinutes: 0 })
+  assert.equal(result.status, 200)
+  assert.equal(result.json.config.autoLockMinutes, 0)
+
+  result = await apiCall(handler, { op: 'updateSettings', autoLockMinutes: -1 })
+  assert.equal(result.status, 400)
+  result = await apiCall(handler, { op: 'updateSettings', autoLockMinutes: 1.5 })
+  assert.equal(result.status, 400)
+
+  result = await apiCall(handler, { op: 'status' })
+  assert.equal(result.status, 200)
+  assert.equal(result.json.config.autoLockMinutes, 0)
+})

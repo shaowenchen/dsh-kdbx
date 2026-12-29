@@ -27,12 +27,13 @@ import {
 } from './browser-files.js'
 import {
   forgetRecentHandle,
+  loadAutoLockSetting,
   loadHiddenFiles,
   loadRecents,
   recordRecent,
   saveHiddenFiles,
 } from './recents.js'
-import { EntryEditor, GeneratorDialog, GroupDetails, VaultSettingsDialog } from './editors.jsx'
+import { EntryEditor, GeneratorDialog, GroupDetails, PluginSettingsDialog, VaultSettingsDialog } from './editors.jsx'
 import { EN, ZH } from './i18n.js'
 import { STYLES } from './styles.js'
 import { EmptyState, Field, FileChoice, Icon, Modal, Spinner, Toast, useConfirm } from './ui.jsx'
@@ -1396,6 +1397,7 @@ function KdbxApp({ tt }) {
   const [uploading, setUploading] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [showCreate, setShowCreate] = useState(false)
+  const [showPluginSettings, setShowPluginSettings] = useState(false)
   const toastTimer = useRef(null)
   const draftGuardRef = useRef(null)
   const vaultRef = useRef(null)
@@ -1426,10 +1428,20 @@ function KdbxApp({ tt }) {
 
   const loadStatus = useCallback(async () => {
     const res = stripOk(await post('status'))
-    setConfig(res.config || {})
+    let currentConfig = res.config || {}
+    const savedAutoLock = loadAutoLockSetting()
+    if (savedAutoLock !== null && currentConfig.autoLockMinutes !== savedAutoLock) {
+      try {
+        const updated = stripOk(await post('updateSettings', { autoLockMinutes: savedAutoLock }))
+        if (updated && updated.config) currentConfig = updated.config
+      } catch {
+        // Keep the Host configuration when the saved page preference cannot be applied.
+      }
+    }
+    setConfig(currentConfig)
     setOpenVaults(res.vaults || [])
-    if (res.config && res.config.workspacesRoot) setWorkspaceRoot(res.config.workspacesRoot)
-    return res
+    if (currentConfig.workspacesRoot) setWorkspaceRoot(currentConfig.workspacesRoot)
+    return { ...res, config: currentConfig }
   }, [])
 
   const loadWorkspaceFiles = useCallback(async () => {
@@ -1880,6 +1892,14 @@ function KdbxApp({ tt }) {
             ) : null}
             <button
               type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small"
+              title={tt('settings.pluginTitle')}
+              onClick={() => setShowPluginSettings(true)}
+            >
+              <Icon name="settings" size={12} /> {tt('toolbar.settings')}
+            </button>
+            <button
+              type="button"
               className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-global-newvault"
               onClick={() => void handleNewVault()}
             >
@@ -1954,6 +1974,15 @@ function KdbxApp({ tt }) {
               </div>
             </div>
           </Modal>
+        ) : null}
+        {showPluginSettings ? (
+          <PluginSettingsDialog
+            tt={tt}
+            config={config}
+            onConfigChange={setConfig}
+            notify={notify}
+            onClose={() => setShowPluginSettings(false)}
+          />
         ) : null}
         <Toast message={toast} />
       </div>

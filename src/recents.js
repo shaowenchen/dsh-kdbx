@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'dsh-kdbx.recents.v2'
 const HIDDEN_KEY = 'dsh-kdbx.hidden-files.v1'
+const AUTO_LOCK_KEY = 'dsh-kdbx.auto-lock-minutes.v1'
 const DB_NAME = 'dsh-kdbx'
 const HANDLE_STORE = 'file-handles'
 const MAX_RECENTS = 10
@@ -28,6 +29,32 @@ export function saveHiddenFiles(paths) {
     // Hiding files remains effective for this page when storage is unavailable.
   }
   return list
+}
+
+export function loadAutoLockSetting() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null
+    const raw = window.localStorage.getItem(AUTO_LOCK_KEY)
+    if (raw === null || raw === '') return null
+    const value = Number(raw)
+    if (!Number.isInteger(value) || value < 0 || value > 1440) return null
+    return value
+  } catch {
+    return null
+  }
+}
+
+export function saveAutoLockSetting(minutes) {
+  const value = Number(minutes)
+  if (!Number.isInteger(value) || value < 0 || value > 1440) return false
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(AUTO_LOCK_KEY, String(value))
+    }
+  } catch {
+    // The Host value still applies for the current page when storage is unavailable.
+  }
+  return true
 }
 
 function newId() {

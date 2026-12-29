@@ -27,7 +27,7 @@ import {
   useLocalFile,
   writeHandle,
 } from './browser-files.js'
-import { updateRecentHostKeyFile } from './recents.js'
+import { saveAutoLockSetting, updateRecentHostKeyFile } from './recents.js'
 import { EmptyState, Field, FileChoice, Icon, Modal, Spinner, Switch, useConfirm } from './ui.jsx'
 
 const { useCallback, useEffect, useRef, useState } = React
@@ -1278,6 +1278,82 @@ function kdfSelection(algorithm) {
 }
 
 const HOST_AUTO_SAVE_OPS = new Set(['cleanup', 'setVersion', 'setKdf', 'merge', 'mergeUploaded'])
+
+export function PluginSettingsDialog({
+  tt,
+  config,
+  onConfigChange,
+  notify,
+  onClose,
+}) {
+  const [minutes, setMinutes] = useState(String(config?.autoLockMinutes ?? 15))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    setMinutes(String(config?.autoLockMinutes ?? 15))
+  }, [config?.autoLockMinutes])
+
+  async function saveSettings() {
+    const value = Number(minutes)
+    if (!Number.isInteger(value) || value < 0 || value > 1440) {
+      setError(tt('settings.autoLockInvalid'))
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const result = stripOk(await post('updateSettings', { autoLockMinutes: value }))
+      if (result && result.config) onConfigChange?.(result.config)
+      saveAutoLockSetting(value)
+      notify?.(tt('settings.autoLockSaved'))
+      onClose?.()
+    } catch (err) {
+      setError(describeError(tt, err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={tt('settings.pluginTitle')}
+      onClose={onClose}
+      tt={tt}
+      footer={(
+        <>
+          <button type="button" className="dsh-kdbx-btn" disabled={busy} onClick={onClose}>
+            {tt('common.close')}
+          </button>
+          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={busy} onClick={() => void saveSettings()}>
+            {busy ? <Spinner label={tt('common.saving')} /> : tt('common.save')}
+          </button>
+        </>
+      )}
+    >
+      {error ? <div className="dsh-kdbx-inline-error" role="alert">{error}</div> : null}
+      <section className="dsh-kdbx-settings-section">
+        <h3 className="dsh-kdbx-settings-heading">{tt('settings.general')}</h3>
+        <Field label={tt('settings.autoLock')}>
+          <input
+            className="dsh-kdbx-input"
+            type="number"
+            min="0"
+            max="1440"
+            step="1"
+            value={minutes}
+            onChange={(event) => {
+              setMinutes(event.target.value)
+              if (error) setError('')
+            }}
+            style={{ maxWidth: 160 }}
+          />
+        </Field>
+        <div className="dsh-kdbx-field-hint">{tt('settings.autoLockHint')}</div>
+      </section>
+    </Modal>
+  )
+}
 
 export function VaultSettingsDialog({
   tt,

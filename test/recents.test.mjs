@@ -2,10 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   clearRecents,
+  loadAutoLockSetting,
   loadHiddenFiles,
   loadRecents,
   recordRecent,
   removeRecent,
+  saveAutoLockSetting,
   saveHiddenFiles,
   updateRecentHostKeyFile,
 } from '../src/recents.js'
@@ -78,6 +80,18 @@ test('hidden workspace file paths persist and can be restored', () => {
   assert.deepEqual(loadHiddenFiles(), ['/home/me/Workspaces/a.kdbx'])
   assert.deepEqual(saveHiddenFiles([]), [])
   assert.deepEqual(loadHiddenFiles(), [])
+})
+
+test('auto-lock page setting validates and persists in local storage', () => {
+  assert.equal(loadAutoLockSetting(), null)
+  assert.equal(saveAutoLockSetting(30), true)
+  assert.equal(loadAutoLockSetting(), 30)
+  assert.equal(saveAutoLockSetting(0), true)
+  assert.equal(loadAutoLockSetting(), 0)
+  assert.equal(saveAutoLockSetting(-1), false)
+  assert.equal(saveAutoLockSetting(1.5), false)
+  assert.equal(saveAutoLockSetting(1441), false)
+  assert.equal(loadAutoLockSetting(), 0)
 })
 
 test('host vault recents are tracked separately from browser files', async () => {

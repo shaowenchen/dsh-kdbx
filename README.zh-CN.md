@@ -91,7 +91,7 @@
 
 | 字段 | 默认值 | 含义 |
 | --- | --- | --- |
-| `autoLockMinutes` | `15` | 空闲多少分钟后锁定；`0` 关闭。有未保存修改时会先尝试保存。 |
+| `autoLockMinutes` | `15` | 空闲多少分钟后锁定；`0` 关闭。也可以在页面右上角“设置”里修改（保存在浏览器本地存储中）。有未保存修改时会先尝试保存。 |
 | `agentTools` | `true` | 注册 `kdbx_vault` 与 `kdbx` 工具。 |
 | `allowAgentReveal` | `true` | 允许代理工具在请求 `reveal: true` 时返回受保护字段值和附件内容。 |
 | `allowAgentMutations` | `true` | 允许代理工具新建/编辑/删除密码库内容。 |
