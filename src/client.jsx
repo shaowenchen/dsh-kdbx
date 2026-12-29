@@ -1582,49 +1582,6 @@ function KdbxApp({ tt }) {
     [workspaceFiles, hiddenPaths],
   )
 
-  const fileOptions = useMemo(() => {
-    const options = []
-    const add = (value, label) => {
-      if (!options.some((option) => option.value === value)) options.push({ value, label })
-    }
-    const seenPaths = new Set()
-    for (const file of workspaceFiles) {
-      const isHidden = hiddenPaths.has(file.path)
-      const open = allOpenVaults.find((item) => item.path === file.path)
-      const isPending = pendingHostTarget && pendingHostTarget.path === file.path
-      if (isHidden && !open && !isPending) continue
-      const base = file.source === 'plugin'
-        ? `${file.fileName} · ${tt('files.plugin')}`
-        : (file.relative || file.fileName)
-      if (open) add(`open:${open.id}`, `${base} · ${tt('files.unlocked')}`)
-      else add(`host:${file.path}`, base)
-      seenPaths.add(file.path)
-    }
-    for (const item of allOpenVaults) {
-      if (item.path && seenPaths.has(item.path)) continue
-      const label = `${item.fileName || item.name || tt('panel.title')}${item.temporary ? ` · ${tt('files.device')}` : ''} · ${tt('files.unlocked')}`
-      add(`open:${item.id}`, label)
-      if (item.path) seenPaths.add(item.path)
-    }
-    if (pendingHostTarget && !seenPaths.has(pendingHostTarget.path)) {
-      add(`host:${pendingHostTarget.path}`, pendingHostTarget.fileName || fileNameOf(pendingHostTarget.path))
-      seenPaths.add(pendingHostTarget.path)
-    }
-    if (pendingFile) add('local', `${pendingFile.fileName} · ${tt('files.device')}`)
-    for (const item of recents) {
-      if (item.hostPath && seenPaths.has(item.hostPath)) continue
-      if (findOpenVaultForRecent(allOpenVaults, item)) continue
-      add(`recent:${item.id}`, `${item.fileName}${item.hostPath ? '' : ` · ${tt('files.recent')}`}`)
-      if (item.hostPath) seenPaths.add(item.hostPath)
-    }
-    return options
-  }, [workspaceFiles, hiddenPaths, allOpenVaults, pendingHostTarget, pendingFile, recents, tt])
-
-  let selectedKey = ''
-  if (vault) selectedKey = `open:${vault.id}`
-  else if (pendingHostTarget) selectedKey = `host:${pendingHostTarget.path}`
-  else if (pendingFile) selectedKey = 'local'
-
   async function activateOpenVault(match) {
     if (vault && match.id === vault.id) return
     if (!(await confirmLeaveCurrent())) return
@@ -1845,124 +1802,90 @@ function KdbxApp({ tt }) {
     )
   }
 
-  const headerSubtitle = vault
-    ? (vault.temporary ? `${vault.fileName || ''} · ${tt('local.deviceFile')}` : vault.path)
-    : (pendingHostTarget
-      ? pendingHostTarget.path
-      : (pendingFile ? pendingFile.fileName : (workspaceRoot || tt('files.chooseHint'))))
-  const currentFilePath = vault ? vault.path : (pendingHostTarget ? pendingHostTarget.path : '')
-  const currentListedFile = Boolean(currentFilePath && workspaceFiles.some((file) => file.path === currentFilePath))
-  const canRemoveCurrentFile = Boolean(currentListedFile && !hiddenPaths.has(currentFilePath))
-
   const fileSidebar = (
-    <div className="dsh-kdbx-filebar">
-      <div className="dsh-kdbx-filebar-top">
-        <span className="dsh-kdbx-filebar-logo" aria-hidden="true"><Icon name="shield" size={16} /></span>
-        <select
-          className="dsh-kdbx-vault-select"
-          aria-label={tt('files.selectPlaceholder')}
-          value={selectedKey}
-          disabled={switching}
-          onChange={(event) => void handleSelectValue(event.target.value)}
-        >
-          {!selectedKey ? <option value="">{tt('files.selectPlaceholder')}</option> : null}
-          {fileOptions.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </select>
-      </div>
-      <span className="dsh-kdbx-filebar-sub" title={headerSubtitle}>{headerSubtitle}</span>
-      <div className="dsh-kdbx-filebar-actions">
-        <button
-          type="button"
-          className="dsh-kdbx-btn dsh-kdbx-btn-small"
-          title={tt('files.refreshTitle', { root: workspaceRoot })}
-          disabled={workspaceLoading}
-          onClick={() => void loadWorkspaceFiles()}
-        >
-          <Icon name="refresh" size={12} /> {tt('files.refresh')}
-        </button>
-        <button
-          type="button"
-          className="dsh-kdbx-btn dsh-kdbx-btn-small"
-          disabled={uploading}
-          onClick={() => void handleUpload()}
-        >
-          {uploading
-            ? <Spinner label={tt('files.uploading')} />
-            : <><Icon name="upload" size={12} /> {tt('files.upload')}</>}
-        </button>
-        <button
-          type="button"
-          className="dsh-kdbx-btn dsh-kdbx-btn-small"
-          disabled={!canRemoveCurrentFile}
-          title={tt('files.removeCurrentTitle')}
-          onClick={() => {
-            if (currentFilePath) hideWorkspaceFile(currentFilePath)
-          }}
-        >
-          <Icon name="close" size={12} /> {tt('files.removeShort')}
-        </button>
-      </div>
-      {workspaceError ? <div className="dsh-kdbx-workspace-empty" role="alert">{workspaceError}</div> : null}
-      {hiddenPaths.size > 0 ? (
-        <button type="button" className="dsh-kdbx-workspace-restore" onClick={restoreHiddenFiles}>
-          {tt('files.restore', { count: hiddenPaths.size })}
-        </button>
-      ) : null}
-    </div>
-  )
-
-  const lockedFileList = (
-    <div className="dsh-kdbx-filelist" aria-label={tt('files.title')}>
-      <div className="dsh-kdbx-filelist-head">
-        <Icon name="folder" size={13} />
-        <span>{tt('files.title')}</span>
-      </div>
-      {workspaceLoading && workspaceFiles.length === 0 ? (
-        <div className="dsh-kdbx-workspace-empty">{tt('files.loading')}</div>
-      ) : visibleFiles.length === 0 && workspaceFiles.length > 0 ? (
-        <div className="dsh-kdbx-filelist-empty">
-          <span>{tt('files.allHidden')}</span>
-          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" onClick={restoreHiddenFiles}>
-            {tt('files.restore', { count: hiddenPaths.size })}
-          </button>
+    <>
+      <div className="dsh-kdbx-filebar">
+        <div className="dsh-kdbx-filebar-top">
+          <span className="dsh-kdbx-filebar-logo" aria-hidden="true"><Icon name="shield" size={16} /></span>
+          <div className="dsh-kdbx-filebar-titlewrap">
+            <span className="dsh-kdbx-filebar-title">{tt('files.title')}</span>
+            <span className="dsh-kdbx-filebar-sub" title={workspaceRoot}>{workspaceRoot}</span>
+          </div>
         </div>
-      ) : visibleFiles.length === 0 ? (
-        <div className="dsh-kdbx-workspace-empty">{tt('files.empty')}</div>
-      ) : visibleFiles.map((file) => {
-        const open = allOpenVaults.find((item) => item.path === file.path)
-        const current = Boolean(
-          (vault && vault.path === file.path)
-          || (pendingHostTarget && pendingHostTarget.path === file.path),
-        )
-        const label = file.source === 'plugin'
-          ? `${file.fileName} · ${tt('files.plugin')}`
-          : (file.relative || file.fileName)
-        return (
-          <div className="dsh-kdbx-file-rowwrap" data-current={current ? 'true' : undefined} key={file.path}>
-            <button
-              type="button"
-              className="dsh-kdbx-file-row"
-              title={file.path}
-              onClick={() => void handleSelectValue(open ? `open:${open.id}` : `host:${file.path}`)}
-            >
-              <Icon name={open ? 'unlock' : 'file'} size={13} />
-              <span className="dsh-kdbx-file-row-name">{label}</span>
+        <div className="dsh-kdbx-filebar-actions">
+          <button
+            type="button"
+            className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-filebar-discover"
+            title={tt('files.refreshTitle', { root: workspaceRoot })}
+            disabled={workspaceLoading}
+            onClick={() => void loadWorkspaceFiles()}
+          >
+            <Icon name="refresh" size={12} /> {tt('files.discover')}
+          </button>
+          <button
+            type="button"
+            className="dsh-kdbx-btn dsh-kdbx-btn-small"
+            disabled={uploading}
+            onClick={() => void handleUpload()}
+          >
+            {uploading
+              ? <Spinner label={tt('files.uploading')} />
+              : <><Icon name="upload" size={12} /> {tt('files.upload')}</>}
+          </button>
+          {hiddenPaths.size > 0 ? (
+            <button type="button" className="dsh-kdbx-workspace-restore" onClick={restoreHiddenFiles}>
+              {tt('files.restore', { count: hiddenPaths.size })}
             </button>
-            <button
-              type="button"
-              className="dsh-kdbx-file-row-remove"
-              title={tt('files.remove')}
-              aria-label={`${tt('files.remove')} ${file.fileName}`}
-              onClick={() => hideWorkspaceFile(file.path)}
-            >
-              <Icon name="close" size={12} />
+          ) : null}
+        </div>
+        {workspaceError ? <div className="dsh-kdbx-workspace-empty" role="alert">{workspaceError}</div> : null}
+      </div>
+      <div className="dsh-kdbx-filelist" aria-label={tt('files.title')}>
+        {workspaceLoading && workspaceFiles.length === 0 ? (
+          <div className="dsh-kdbx-workspace-empty">{tt('files.loading')}</div>
+        ) : visibleFiles.length === 0 && workspaceFiles.length > 0 ? (
+          <div className="dsh-kdbx-filelist-empty">
+            <span>{tt('files.allHidden')}</span>
+            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" onClick={restoreHiddenFiles}>
+              {tt('files.restore', { count: hiddenPaths.size })}
             </button>
           </div>
-        )
-      })}
-    </div>
+        ) : visibleFiles.length === 0 ? (
+          <div className="dsh-kdbx-workspace-empty">{tt('files.empty')}</div>
+        ) : visibleFiles.map((file) => {
+          const open = allOpenVaults.find((item) => item.path === file.path)
+          const current = Boolean(
+            (vault && vault.path === file.path)
+            || (pendingHostTarget && pendingHostTarget.path === file.path),
+          )
+          const label = file.source === 'plugin'
+            ? `${file.fileName} · ${tt('files.plugin')}`
+            : (file.relative || file.fileName)
+          return (
+            <div className="dsh-kdbx-file-rowwrap" data-current={current ? 'true' : undefined} key={file.path}>
+              <button
+                type="button"
+                className="dsh-kdbx-file-row"
+                title={file.path}
+                onClick={() => void handleSelectValue(open ? `open:${open.id}` : `host:${file.path}`)}
+              >
+                <Icon name={open ? 'unlock' : 'file'} size={13} />
+                <span className="dsh-kdbx-file-row-name">{label}</span>
+              </button>
+              <button
+                type="button"
+                className="dsh-kdbx-file-row-remove"
+                title={tt('files.remove')}
+                aria-label={`${tt('files.remove')} ${file.fileName}`}
+                onClick={() => hideWorkspaceFile(file.path)}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+    </>
   )
 
   return (
@@ -1986,7 +1909,6 @@ function KdbxApp({ tt }) {
           <div className="dsh-kdbx-app dsh-kdbx-locked">
             <aside className="dsh-kdbx-sidebar">
               {fileSidebar}
-              {lockedFileList}
             </aside>
             <main className="dsh-kdbx-main">
               <UnlockView

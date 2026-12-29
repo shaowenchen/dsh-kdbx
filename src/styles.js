@@ -945,6 +945,13 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
   border-bottom: 1px solid var(--dsw-alias-border-l1, var(--dsh-kdbx-border));
 }
 .dsh-kdbx-panel .dsh-kdbx-filebar-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dsh-kdbx-panel .dsh-kdbx-filebar-titlewrap {
+  min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px;
+}
+.dsh-kdbx-panel .dsh-kdbx-filebar-title {
+  font-size: 13.5px; font-weight: 650; color: var(--dsw-alias-label-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .dsh-kdbx-panel .dsh-kdbx-filebar-logo {
   width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   border-radius: 9px; color: var(--dsw-alias-brand-primary, var(--dsh-kdbx-accent));
@@ -980,6 +987,16 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
   background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-interactive-bg-hover));
   color: var(--dsw-alias-label-primary);
 }
+.dsh-kdbx-panel .dsh-kdbx-filebar-actions .dsh-kdbx-filebar-discover {
+  border: 1px solid var(--dsw-alias-border-l2, var(--dsh-kdbx-border-strong));
+  background: var(--dsw-alias-bg-layer-1, var(--dsh-kdbx-surface));
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-kdbx-panel .dsh-kdbx-filebar-actions .dsh-kdbx-filebar-discover:hover:not(:disabled) {
+  border-color: var(--dsw-alias-border-l3, var(--dsh-kdbx-border-strong));
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-interactive-bg-hover));
+  color: var(--dsw-alias-label-primary);
+}
 .dsh-kdbx-panel .dsh-kdbx-filebar .dsh-kdbx-workspace-empty,
 .dsh-kdbx-panel .dsh-kdbx-filebar .dsh-kdbx-workspace-restore { align-self: flex-start; }
 .dsh-kdbx-panel .dsh-kdbx-workspace-empty { font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
@@ -993,6 +1010,10 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
 .dsh-kdbx-panel .dsh-kdbx-filelist {
   flex: 1; min-height: 0; overflow: auto; padding: 10px 8px 14px;
   display: flex; flex-direction: column; gap: 2px;
+}
+.dsh-kdbx-panel .dsh-kdbx-app:not(.dsh-kdbx-locked) .dsh-kdbx-filelist {
+  flex: none; max-height: 148px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, var(--dsh-kdbx-border));
 }
 .dsh-kdbx-panel .dsh-kdbx-filelist-head {
   display: flex; align-items: center; gap: 6px; padding: 4px 8px 8px;
