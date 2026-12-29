@@ -1804,40 +1804,9 @@ function KdbxApp({ tt }) {
 
   const fileSidebar = (
     <>
-      <div className="dsh-kdbx-filebar">
-        <div className="dsh-kdbx-filebar-top">
-          <span className="dsh-kdbx-filebar-logo" aria-hidden="true"><Icon name="shield" size={16} /></span>
-          <div className="dsh-kdbx-filebar-titlewrap">
-            <span className="dsh-kdbx-filebar-title">{tt('files.title')}</span>
-            <span className="dsh-kdbx-filebar-sub" title={workspaceRoot}>{workspaceRoot}</span>
-          </div>
-        </div>
-        <div className="dsh-kdbx-filebar-actions">
-          <button
-            type="button"
-            className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-filebar-discover"
-            title={tt('files.refreshTitle', { root: workspaceRoot })}
-            disabled={workspaceLoading}
-            onClick={() => void loadWorkspaceFiles()}
-          >
-            <Icon name="refresh" size={12} /> {tt('files.discover')}
-          </button>
-          <button
-            type="button"
-            className="dsh-kdbx-btn dsh-kdbx-btn-small"
-            disabled={uploading}
-            onClick={() => void handleUpload()}
-          >
-            {uploading
-              ? <Spinner label={tt('files.uploading')} />
-              : <><Icon name="upload" size={12} /> {tt('files.upload')}</>}
-          </button>
-          {hiddenPaths.size > 0 ? (
-            <button type="button" className="dsh-kdbx-workspace-restore" onClick={restoreHiddenFiles}>
-              {tt('files.restore', { count: hiddenPaths.size })}
-            </button>
-          ) : null}
-        </div>
+      <div className="dsh-kdbx-sidebar-head">
+        <span className="dsh-kdbx-sidebar-head-title">{tt('files.title')}</span>
+        <span className="dsh-kdbx-sidebar-head-path" title={workspaceRoot}>{workspaceRoot}</span>
         {workspaceError ? <div className="dsh-kdbx-workspace-empty" role="alert">{workspaceError}</div> : null}
       </div>
       <div className="dsh-kdbx-filelist" aria-label={tt('files.title')}>
@@ -1892,6 +1861,38 @@ function KdbxApp({ tt }) {
     <div className="dsh-kdbx-shell">
       <style>{STYLES}</style>
       <div className="dsh-kdbx-panel">
+        <header className="dsh-kdbx-globalbar">
+          <div className="dsh-kdbx-global-heading">
+            <span className="dsh-kdbx-global-icon" aria-hidden="true"><Icon name="shield" size={16} /></span>
+            <span className="dsh-kdbx-global-title">{tt('panel.title')}</span>
+          </div>
+          <div className="dsh-kdbx-global-actions">
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small"
+              title={tt('files.refreshTitle', { root: workspaceRoot })}
+              disabled={workspaceLoading}
+              onClick={() => void loadWorkspaceFiles()}
+            >
+              <Icon name="refresh" size={12} /> {tt('files.discover')}
+            </button>
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small"
+              disabled={uploading}
+              onClick={() => void handleUpload()}
+            >
+              {uploading
+                ? <Spinner label={tt('files.uploading')} />
+                : <><Icon name="upload" size={12} /> {tt('files.upload')}</>}
+            </button>
+            {hiddenPaths.size > 0 ? (
+              <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" onClick={restoreHiddenFiles}>
+                {tt('files.restore', { count: hiddenPaths.size })}
+              </button>
+            ) : null}
+          </div>
+        </header>
         {vault ? (
           <VaultWorkspace
             key={vault.id}

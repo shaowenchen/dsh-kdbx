@@ -1276,4 +1276,53 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
   .dsh-kdbx-panel .dsh-kdbx-icon-btn { width: 36px; height: 36px; }
   .dsh-kdbx-panel .dsh-kdbx-input { min-height: 40px; }
 }
+
+/* dsh-files style global header */
+.dsh-kdbx-panel .dsh-kdbx-globalbar {
+  flex: none; height: 45px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 0 12px;
+  border-bottom: .5px solid var(--dsw-alias-border-l2, var(--dsh-kdbx-border));
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-kdbx-panel .dsh-kdbx-global-heading {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+}
+.dsh-kdbx-panel .dsh-kdbx-global-icon {
+  width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--dsw-alias-brand-primary, var(--dsh-kdbx-accent));
+}
+.dsh-kdbx-panel .dsh-kdbx-global-title {
+  font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); white-space: nowrap;
+}
+.dsh-kdbx-panel .dsh-kdbx-global-actions {
+  display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end;
+}
+.dsh-kdbx-panel .dsh-kdbx-global-actions .dsh-kdbx-btn-small {
+  min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--dsw-alias-label-secondary); font-size: 12px;
+}
+.dsh-kdbx-panel .dsh-kdbx-global-actions .dsh-kdbx-btn-small:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-interactive-bg-hover));
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-kdbx-panel .dsh-kdbx-sidebar-head {
+  flex: none; display: flex; flex-direction: column; gap: 2px;
+  padding: 12px 10px 8px;
+}
+.dsh-kdbx-panel .dsh-kdbx-sidebar-head-title {
+  font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dsh-kdbx-panel .dsh-kdbx-sidebar-head-path {
+  font-size: 11.5px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: ltr; text-align: left;
+}
+@media (max-width: 900px) {
+  .dsh-kdbx-panel .dsh-kdbx-globalbar {
+    height: auto; min-height: 45px; padding: 6px 10px; flex-wrap: wrap;
+  }
+  .dsh-kdbx-panel .dsh-kdbx-global-actions .dsh-kdbx-btn-small { min-height: 32px; }
+}
 `
