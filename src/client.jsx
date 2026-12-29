@@ -1482,6 +1482,12 @@ function KdbxApp({ tt }) {
   }, [])
 
   useEffect(() => {
+    const onFocus = () => { void loadWorkspaceFiles() }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [loadWorkspaceFiles])
+
+  useEffect(() => {
     let alive = true
     ;(async () => {
       try {
@@ -1915,6 +1921,13 @@ function KdbxApp({ tt }) {
       </div>
       {workspaceLoading && workspaceFiles.length === 0 ? (
         <div className="dsh-kdbx-workspace-empty">{tt('files.loading')}</div>
+      ) : visibleFiles.length === 0 && workspaceFiles.length > 0 ? (
+        <div className="dsh-kdbx-filelist-empty">
+          <span>{tt('files.allHidden')}</span>
+          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" onClick={restoreHiddenFiles}>
+            {tt('files.restore', { count: hiddenPaths.size })}
+          </button>
+        </div>
       ) : visibleFiles.length === 0 ? (
         <div className="dsh-kdbx-workspace-empty">{tt('files.empty')}</div>
       ) : visibleFiles.map((file) => {

@@ -999,6 +999,10 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
   font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary);
 }
 .dsh-kdbx-panel .dsh-kdbx-filelist-head svg { color: var(--dsw-alias-label-tertiary); }
+.dsh-kdbx-panel .dsh-kdbx-filelist-empty {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 8px; font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
 .dsh-kdbx-panel .dsh-kdbx-file-rowwrap { display: flex; align-items: center; gap: 2px; border-radius: 8px; }
 .dsh-kdbx-panel .dsh-kdbx-file-rowwrap:hover {
   background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-interactive-bg-hover));
