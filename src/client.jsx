@@ -1158,73 +1158,77 @@ function VaultWorkspace({
             </div>
           </div>
           <div className="dsh-kdbx-mainbar-actions">
-            <button
-              type="button"
-              className="dsh-kdbx-btn dsh-kdbx-btn-primary"
-              disabled={busy || (!vault.dirty && !editorDirty)}
-              title={vault.temporary && localFile && !localFile.handle ? tt('toolbar.saveTempTitle') : tt('toolbar.save')}
-              onClick={() => void saveHeader()}
-            >
-              {busy ? <Spinner label={tt('toolbar.saving')} /> : <><Icon name="save" size={14} /> {tt('toolbar.save')}</>}
-            </button>
-            {vault.temporary && localFile && !localFile.handle ? (
+            <div className="dsh-kdbx-mainbar-tools">
               <button
                 type="button"
-                className="dsh-kdbx-btn dsh-kdbx-btn-accent"
-                title={tt('toolbar.saveToDevice')}
-                disabled={busy}
-                onClick={() => void saveToDeviceNow()}
+                className="dsh-kdbx-btn dsh-kdbx-btn-primary"
+                disabled={busy || (!vault.dirty && !editorDirty)}
+                title={vault.temporary && localFile && !localFile.handle ? tt('toolbar.saveTempTitle') : tt('toolbar.save')}
+                onClick={() => void saveHeader()}
               >
-                <Icon name="download" size={14} /> {tt('toolbar.saveToDevice')}
+                {busy ? <Spinner label={tt('toolbar.saving')} /> : <><Icon name="save" size={14} /> {tt('toolbar.save')}</>}
               </button>
-            ) : null}
-            <button
-              type="button"
-              className="dsh-kdbx-btn"
-              title={tt('toolbar.generator')}
-              aria-label={tt('toolbar.generator')}
-              onClick={() => setGenerator({ onUse: null })}
-            >
-              <Icon name="refresh" size={14} />
-              <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.generator')}</span>
-            </button>
-            <button
-              type="button"
-              className="dsh-kdbx-btn"
-              title={tt('toolbar.settings')}
-              aria-label={tt('toolbar.settings')}
-              onClick={() => void openSettings()}
-            >
-              <Icon name="settings" size={14} />
-              <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.settings')}</span>
-            </button>
-            <button
-              type="button"
-              className="dsh-kdbx-btn"
-              title={tt('toolbar.lock')}
-              disabled={busy}
-              onClick={() => void lockNow()}
-            >
-              <Icon name="lock" size={14} /> {tt('toolbar.lock')}
-            </button>
-            <button
-              type="button"
-              className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-mainbar-add"
-              disabled={busy || !rootId || isTrashFilter}
-              title={tt('toolbar.newEntryHint')}
-              onClick={() => void createNewEntry()}
-            >
-              <Icon name="plus" size={13} /> {tt('entry.addAction')}
-            </button>
-            <button
-              type="button"
-              className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-danger"
-              disabled={busy || !entry || entryLoading}
-              title={tt('entry.delete')}
-              onClick={() => void entryDeleteRef.current?.()}
-            >
-              <Icon name="trash" size={13} /> {tt('entry.removeAction')}
-            </button>
+              {vault.temporary && localFile && !localFile.handle ? (
+                <button
+                  type="button"
+                  className="dsh-kdbx-btn dsh-kdbx-btn-accent"
+                  title={tt('toolbar.saveToDevice')}
+                  disabled={busy}
+                  onClick={() => void saveToDeviceNow()}
+                >
+                  <Icon name="download" size={14} /> {tt('toolbar.saveToDevice')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="dsh-kdbx-btn"
+                title={tt('toolbar.generator')}
+                aria-label={tt('toolbar.generator')}
+                onClick={() => setGenerator({ onUse: null })}
+              >
+                <Icon name="refresh" size={14} />
+                <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.generator')}</span>
+              </button>
+              <button
+                type="button"
+                className="dsh-kdbx-btn"
+                title={tt('toolbar.settings')}
+                aria-label={tt('toolbar.settings')}
+                onClick={() => void openSettings()}
+              >
+                <Icon name="settings" size={14} />
+                <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.settings')}</span>
+              </button>
+              <button
+                type="button"
+                className="dsh-kdbx-btn"
+                title={tt('toolbar.lock')}
+                disabled={busy}
+                onClick={() => void lockNow()}
+              >
+                <Icon name="lock" size={14} /> {tt('toolbar.lock')}
+              </button>
+            </div>
+            <div className="dsh-kdbx-mainbar-entry-actions">
+              <button
+                type="button"
+                className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-mainbar-add"
+                disabled={busy || !rootId || isTrashFilter}
+                title={tt('toolbar.newEntryHint')}
+                onClick={() => void createNewEntry()}
+              >
+                <Icon name="plus" size={13} /> {tt('entry.addAction')}
+              </button>
+              <button
+                type="button"
+                className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-danger"
+                disabled={busy || !entry || entryLoading}
+                title={tt('entry.delete')}
+                onClick={() => void entryDeleteRef.current?.()}
+              >
+                <Icon name="trash" size={13} /> {tt('entry.removeAction')}
+              </button>
+            </div>
           </div>
         </div>
 
