@@ -1505,4 +1505,13 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
 .dsh-kdbx-panel .dsh-kdbx-menu-item[data-danger="true"]:focus-visible {
   background: var(--dsw-alias-interactive-bg-hover-danger, color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent));
 }
+
+/* KDBX is a standalone mobile page: hide the DSH drawer sidebar opener and
+   reclaim the reserved top band while this panel is mounted. */
+body:has(.dsh-kdbx-shell) [data-sidebar-drawer="true"] [data-sidebar-opener] {
+  display: none !important;
+}
+body:has(.dsh-kdbx-shell) [data-sidebar-drawer="true"] [data-global-panel] {
+  padding-top: 0 !important;
+}
 `
