@@ -1014,8 +1014,10 @@ function VaultWorkspace({
 
   return (
     <div className={panelClass}>
-      <aside className="dsh-kdbx-sidebar">
+      <aside className="dsh-kdbx-sidebar dsh-kdbx-filesidebar">
         {sidebarHeader}
+      </aside>
+      <aside className="dsh-kdbx-sidebar dsh-kdbx-entrysidebar">
         <section className="dsh-kdbx-listpane" aria-label={tt('panel.title')}>
           <div className="dsh-kdbx-list-head">
             <select
@@ -1900,8 +1902,11 @@ function KdbxApp({ tt }) {
           />
         ) : (
           <div className="dsh-kdbx-app dsh-kdbx-locked">
-            <aside className="dsh-kdbx-sidebar">
+            <aside className="dsh-kdbx-sidebar dsh-kdbx-filesidebar">
               {fileSidebar}
+            </aside>
+            <aside className="dsh-kdbx-sidebar dsh-kdbx-entrysidebar">
+              <EmptyState icon="key" title={tt('panel.unlockTitle')} hint={tt('files.chooseHint')} />
             </aside>
             <main className="dsh-kdbx-main">
               <UnlockView

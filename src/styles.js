@@ -925,7 +925,7 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
 /* Two-column shell */
 .dsh-kdbx-panel .dsh-kdbx-app {
   flex: 1; min-width: 0; min-height: 0; display: grid;
-  grid-template-columns: 240px minmax(0, 1fr); overflow: hidden;
+  grid-template-columns: 220px 300px minmax(0, 1fr); overflow: hidden;
   background: var(--dsw-alias-bg-base);
 }
 .dsh-kdbx-panel .dsh-kdbx-sidebar {
@@ -1011,10 +1011,7 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
   flex: 1; min-height: 0; overflow: auto; padding: 8px 6px 12px;
   display: flex; flex-direction: column; gap: 1px;
 }
-.dsh-kdbx-panel .dsh-kdbx-app:not(.dsh-kdbx-locked) .dsh-kdbx-filelist {
-  flex: none; max-height: 128px;
-  border-bottom: .5px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l1, var(--dsh-kdbx-border)));
-}
+
 .dsh-kdbx-panel .dsh-kdbx-filelist-head {
   display: flex; align-items: center; gap: 6px; padding: 4px 8px 8px;
   font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary);
@@ -1241,17 +1238,19 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
 .dsh-kdbx-panel .dsh-kdbx-mainbar-actions .dsh-kdbx-btn:disabled { opacity: .45; }
 
 @media (max-width: 1100px) {
-  .dsh-kdbx-panel .dsh-kdbx-app { grid-template-columns: 220px minmax(0, 1fr); }
+  .dsh-kdbx-panel .dsh-kdbx-app { grid-template-columns: 200px 260px minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
   .dsh-kdbx-panel .dsh-kdbx-app { display: flex; flex-direction: column; }
   .dsh-kdbx-panel .dsh-kdbx-sidebar { border-right: 0; }
   .dsh-kdbx-panel .dsh-kdbx-app:not(.dsh-kdbx-locked) .dsh-kdbx-main { display: none; }
+  .dsh-kdbx-panel .dsh-kdbx-app:not(.dsh-kdbx-locked) .dsh-kdbx-filesidebar { display: none; }
   .dsh-kdbx-panel .dsh-kdbx-app.dsh-kdbx-has-detail .dsh-kdbx-main,
   .dsh-kdbx-panel .dsh-kdbx-app.dsh-kdbx-show-group-detail .dsh-kdbx-main { display: flex; flex: 1; }
   .dsh-kdbx-panel .dsh-kdbx-app.dsh-kdbx-has-detail .dsh-kdbx-sidebar,
   .dsh-kdbx-panel .dsh-kdbx-app.dsh-kdbx-show-group-detail .dsh-kdbx-sidebar { display: none; }
-  .dsh-kdbx-panel .dsh-kdbx-app.dsh-kdbx-locked .dsh-kdbx-sidebar {
+  .dsh-kdbx-panel .dsh-kdbx-app.dsh-kdbx-locked .dsh-kdbx-entrysidebar { display: none; }
+  .dsh-kdbx-panel .dsh-kdbx-app.dsh-kdbx-locked .dsh-kdbx-filesidebar {
     flex: none; max-height: 42%;
     border-bottom: 1px solid var(--dsw-alias-border-l1, var(--dsh-kdbx-border));
   }
