@@ -1850,7 +1850,7 @@ function KdbxApp({ tt }) {
       <div className="dsh-kdbx-panel">
         <header className="dsh-kdbx-globalbar">
           <div className="dsh-kdbx-global-heading">
-            <span className="dsh-kdbx-global-icon" aria-hidden="true"><Icon name="shield" size={16} /></span>
+            <span className="dsh-kdbx-global-icon" aria-hidden="true"><Icon name="shield" size={18} /></span>
             <span className="dsh-kdbx-global-title">{tt('panel.title')}</span>
           </div>
           <div className="dsh-kdbx-global-actions">
