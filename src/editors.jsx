@@ -161,6 +161,7 @@ export function EntryEditor({
   onBackToList,
   onDirtyChange,
   saveRef,
+  deleteRef,
 }) {
   const [draft, setDraft] = useState(() => entryToDraft(entry))
   const [showPassword, setShowPassword] = useState(false)
@@ -489,6 +490,7 @@ export function EntryEditor({
   const attachmentList = entry.attachments || []
   const openUrl = draft.overrideUrl.trim() || draft.url.trim()
   if (saveRef) saveRef.current = save
+  if (deleteRef) deleteRef.current = deleteEntry
 
   return (
     <div className="dsh-kdbx-detail-body">
@@ -843,14 +845,6 @@ export function EntryEditor({
               <Icon name="unlock" size={14} /> {tt('entry.restore')}
             </button>
           ) : null}
-          <button
-            type="button"
-            className="dsh-kdbx-btn dsh-kdbx-btn-danger"
-            disabled={saving}
-            onClick={() => void deleteEntry()}
-          >
-            <Icon name="trash" size={14} /> {permanentDelete ? tt('entry.deletePermanently') : tt('entry.delete')}
-          </button>
         </div>
         <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={saving} onClick={() => void save()}>
           {saving ? <Spinner label={tt('entry.saving')} /> : <><Icon name="save" size={14} /> {tt('entry.save')}</>}

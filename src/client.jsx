@@ -527,6 +527,7 @@ function VaultWorkspace({
   onQueueDownload,
   notify,
   draftGuardRef,
+  sidebarHeader,
 }) {
   const vaultId = vault.id
   const [tree, setTree] = useState(null)
@@ -555,6 +556,7 @@ function VaultWorkspace({
   const previousNarrow = useRef(narrow)
   const listRequest = useRef(0)
   const entrySaveRef = useRef(null)
+  const entryDeleteRef = useRef(null)
   const groupSaveRef = useRef(null)
   const [askConfirm, confirmDialog] = useConfirm(tt)
   const lastTouch = useRef(Date.now())
@@ -1038,171 +1040,14 @@ function VaultWorkspace({
       })
     : tt('toolbar.search')
 
-  const panelClass = `dsh-kdbx-workspace${entry
+  const panelClass = `dsh-kdbx-app${entry
     ? ' dsh-kdbx-has-detail'
     : (groupDetailsOpen && selectedTreeNode ? ' dsh-kdbx-show-group-detail' : '')}`
 
   return (
     <div className={panelClass}>
-      <div className="dsh-kdbx-vaultbar">
-        <div className="dsh-kdbx-vaultbar-info">
-          <div className="dsh-kdbx-vaultbar-title" title={vault.name || vault.fileName}>
-            <span>{vault.name || vault.fileName || tt('panel.title')}</span>
-            {vault.dirty || editorDirty ? <span className="dsh-kdbx-status-dot">{tt('toolbar.unsaved')}</span> : null}
-            {localFile && localFile.needsDownload ? <span className="dsh-kdbx-status-dot dsh-kdbx-status-dot-accent">{tt('local.pending')}</span> : null}
-          </div>
-          <div
-            className="dsh-kdbx-vaultbar-path"
-            title={vault.temporary ? (localFile?.fileName || vault.fileName) : vault.path}
-          >
-            {vault.temporary
-              ? `${localFile?.fileName || vault.fileName || ''} · ${localFile?.handle ? tt('local.deviceFile') : tt('toolbar.browserCopy')}`
-              : vault.path}
-          </div>
-        </div>
-        <div className="dsh-kdbx-vaultbar-actions">
-          <button
-            type="button"
-            className="dsh-kdbx-btn dsh-kdbx-btn-primary"
-            disabled={busy || (!vault.dirty && !editorDirty)}
-            title={vault.temporary && localFile && !localFile.handle ? tt('toolbar.saveTempTitle') : tt('toolbar.save')}
-            onClick={() => void saveHeader()}
-          >
-            {busy ? <Spinner label={tt('toolbar.saving')} /> : <><Icon name="save" size={14} /> {tt('toolbar.save')}</>}
-          </button>
-          {vault.temporary && localFile && !localFile.handle ? (
-            <button
-              type="button"
-              className="dsh-kdbx-btn dsh-kdbx-btn-accent"
-              title={tt('toolbar.saveToDevice')}
-              disabled={busy}
-              onClick={() => void saveToDeviceNow()}
-            >
-              <Icon name="download" size={14} /> {tt('toolbar.saveToDevice')}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="dsh-kdbx-btn"
-            title={tt('toolbar.generator')}
-            aria-label={tt('toolbar.generator')}
-            onClick={() => setGenerator({ onUse: null })}
-          >
-            <Icon name="refresh" size={14} />
-            <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.generator')}</span>
-          </button>
-          <button
-            type="button"
-            className="dsh-kdbx-btn"
-            title={tt('toolbar.settings')}
-            aria-label={tt('toolbar.settings')}
-            onClick={() => void openSettings()}
-          >
-            <Icon name="settings" size={14} />
-            <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.settings')}</span>
-          </button>
-          <button
-            type="button"
-            className="dsh-kdbx-btn"
-            title={tt('toolbar.lock')}
-            disabled={busy}
-            onClick={() => void lockNow()}
-          >
-            <Icon name="lock" size={14} /> {tt('toolbar.lock')}
-          </button>
-        </div>
-      </div>
-
-      {error ? (
-        <div className="dsh-kdbx-banner dsh-kdbx-banner-error" role="alert">
-          <Icon name="warning" size={15} />
-          <span>{error.message}</span>
-          {error.code === 'file-changed' ? (
-            <>
-              <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" disabled={busy} onClick={() => void saveNow(true)}>
-                {tt('toolbar.forceSave')}
-              </button>
-              <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" disabled={busy} onClick={() => void reloadFromDisk()}>
-                {tt('toolbar.reload')}
-              </button>
-            </>
-          ) : null}
-          <button
-            type="button"
-            className="dsh-kdbx-icon-btn"
-            title={tt('common.dismiss')}
-            aria-label={tt('common.dismiss')}
-            onClick={() => setError(null)}
-          >
-            <Icon name="close" size={14} />
-          </button>
-        </div>
-      ) : null}
-      {localFile && localFile.lastError ? (
-        <div className="dsh-kdbx-banner dsh-kdbx-banner-error" role="alert">
-          <Icon name="warning" size={15} />
-          <span>{describeError(tt, localFile.lastError)}</span>
-          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-accent" disabled={busy} onClick={() => void downloadCopyNow()}>
-            {tt('toolbar.downloadCopy')}
-          </button>
-          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" disabled={busy} onClick={() => void saveToDeviceNow()}>
-            {tt('toolbar.saveToDevice')}
-          </button>
-        </div>
-      ) : localFile && localFile.needsDownload ? (
-        <div className="dsh-kdbx-banner" role="status">
-          <Icon name="info" size={15} />
-          <span>{tt('toolbar.unsavedToDevice')}</span>
-          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-accent" disabled={busy} onClick={() => void saveToDeviceNow()}>
-            {tt('toolbar.saveToDevice')}
-          </button>
-        </div>
-      ) : null}
-      {editorDirty ? (
-        <div className="dsh-kdbx-banner" role="status">
-          <Icon name="info" size={15} />
-          <span>{tt('toolbar.unsavedBanner')}</span>
-        </div>
-      ) : null}
-
-      <div className="dsh-kdbx-body">
-        <aside className="dsh-kdbx-tree" aria-label={tt('tree.groups')}>
-          <div className="dsh-kdbx-tree-heading">
-            <span>{tt('tree.groups')}</span>
-            <button
-              type="button"
-              className="dsh-kdbx-icon-btn"
-              title={tt('toolbar.newGroup')}
-              aria-label={tt('toolbar.newGroup')}
-              disabled={busy || !rootId || isTrashFilter}
-              onClick={() => void requestNewGroup()}
-            >
-              <Icon name="plus" size={14} />
-            </button>
-          </div>
-          <div className="dsh-kdbx-tree-row" data-selected={groupFilter === 'all' ? 'true' : undefined}>
-            <span className="dsh-kdbx-tree-caret-placeholder" />
-            <button type="button" className="dsh-kdbx-tree-main" onClick={() => void selectGroup('all')}>
-              <Icon name="key" size={15} />
-              <span>{tt('tree.all')}</span>
-            </button>
-            <span className="dsh-kdbx-tree-count">{vault.entryCount ?? 0}</span>
-          </div>
-          {treeLoading && !tree ? (
-            <div className="dsh-kdbx-tree-status">{tt('tree.loading')}</div>
-          ) : tree ? (
-            <TreeNode
-              node={tree}
-              depth={0}
-              selected={groupFilter}
-              onSelect={(id) => void selectGroup(id)}
-              collapsed={collapsed}
-              onToggle={toggleCollapsed}
-              tt={tt}
-            />
-          ) : null}
-        </aside>
-
+      <aside className="dsh-kdbx-sidebar">
+        {sidebarHeader}
         <section className="dsh-kdbx-listpane" aria-label={tt('panel.title')}>
           <div className="dsh-kdbx-list-head">
             <select
@@ -1236,15 +1081,6 @@ function VaultWorkspace({
                   type="button"
                   className="dsh-kdbx-btn dsh-kdbx-btn-small"
                   disabled={busy || !rootId || isTrashFilter}
-                  title={tt('toolbar.newEntryHint')}
-                  onClick={() => void createNewEntry()}
-                >
-                  <Icon name="plus" size={13} /> {tt('toolbar.newEntry')}
-                </button>
-                <button
-                  type="button"
-                  className="dsh-kdbx-btn dsh-kdbx-btn-small"
-                  disabled={busy || !rootId || isTrashFilter}
                   title={tt('toolbar.newGroupHint')}
                   onClick={() => void requestNewGroup()}
                 >
@@ -1253,7 +1089,7 @@ function VaultWorkspace({
                 {selectedGroup ? (
                   <button
                     type="button"
-                    className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-mobile-only"
+                    className="dsh-kdbx-btn dsh-kdbx-btn-small"
                     title={tt('group.edit')}
                     onClick={() => setGroupDetailsOpen(true)}
                   >
@@ -1302,6 +1138,147 @@ function VaultWorkspace({
             })}
           </div>
         </section>
+      </aside>
+
+      <main className="dsh-kdbx-main">
+        <div className="dsh-kdbx-mainbar">
+          <div className="dsh-kdbx-mainbar-info">
+            <div className="dsh-kdbx-mainbar-title" title={vault.name || vault.fileName}>
+              <span>{vault.name || vault.fileName || tt('panel.title')}</span>
+              {vault.dirty || editorDirty ? <span className="dsh-kdbx-status-dot">{tt('toolbar.unsaved')}</span> : null}
+              {localFile && localFile.needsDownload ? <span className="dsh-kdbx-status-dot dsh-kdbx-status-dot-accent">{tt('local.pending')}</span> : null}
+            </div>
+            <div
+              className="dsh-kdbx-mainbar-path"
+              title={vault.temporary ? (localFile?.fileName || vault.fileName) : vault.path}
+            >
+              {vault.temporary
+                ? `${localFile?.fileName || vault.fileName || ''} · ${localFile?.handle ? tt('local.deviceFile') : tt('toolbar.browserCopy')}`
+                : vault.path}
+            </div>
+          </div>
+          <div className="dsh-kdbx-mainbar-actions">
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-primary"
+              disabled={busy || (!vault.dirty && !editorDirty)}
+              title={vault.temporary && localFile && !localFile.handle ? tt('toolbar.saveTempTitle') : tt('toolbar.save')}
+              onClick={() => void saveHeader()}
+            >
+              {busy ? <Spinner label={tt('toolbar.saving')} /> : <><Icon name="save" size={14} /> {tt('toolbar.save')}</>}
+            </button>
+            {vault.temporary && localFile && !localFile.handle ? (
+              <button
+                type="button"
+                className="dsh-kdbx-btn dsh-kdbx-btn-accent"
+                title={tt('toolbar.saveToDevice')}
+                disabled={busy}
+                onClick={() => void saveToDeviceNow()}
+              >
+                <Icon name="download" size={14} /> {tt('toolbar.saveToDevice')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="dsh-kdbx-btn"
+              title={tt('toolbar.generator')}
+              aria-label={tt('toolbar.generator')}
+              onClick={() => setGenerator({ onUse: null })}
+            >
+              <Icon name="refresh" size={14} />
+              <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.generator')}</span>
+            </button>
+            <button
+              type="button"
+              className="dsh-kdbx-btn"
+              title={tt('toolbar.settings')}
+              aria-label={tt('toolbar.settings')}
+              onClick={() => void openSettings()}
+            >
+              <Icon name="settings" size={14} />
+              <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.settings')}</span>
+            </button>
+            <button
+              type="button"
+              className="dsh-kdbx-btn"
+              title={tt('toolbar.lock')}
+              disabled={busy}
+              onClick={() => void lockNow()}
+            >
+              <Icon name="lock" size={14} /> {tt('toolbar.lock')}
+            </button>
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-mainbar-add"
+              disabled={busy || !rootId || isTrashFilter}
+              title={tt('toolbar.newEntryHint')}
+              onClick={() => void createNewEntry()}
+            >
+              <Icon name="plus" size={13} /> {tt('entry.addAction')}
+            </button>
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-danger"
+              disabled={busy || !entry || entryLoading}
+              title={tt('entry.delete')}
+              onClick={() => void entryDeleteRef.current?.()}
+            >
+              <Icon name="trash" size={13} /> {tt('entry.removeAction')}
+            </button>
+          </div>
+        </div>
+
+        {error ? (
+          <div className="dsh-kdbx-banner dsh-kdbx-banner-error" role="alert">
+            <Icon name="warning" size={15} />
+            <span>{error.message}</span>
+            {error.code === 'file-changed' ? (
+              <>
+                <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" disabled={busy} onClick={() => void saveNow(true)}>
+                  {tt('toolbar.forceSave')}
+                </button>
+                <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" disabled={busy} onClick={() => void reloadFromDisk()}>
+                  {tt('toolbar.reload')}
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              className="dsh-kdbx-icon-btn"
+              title={tt('common.dismiss')}
+              aria-label={tt('common.dismiss')}
+              onClick={() => setError(null)}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        ) : null}
+        {localFile && localFile.lastError ? (
+          <div className="dsh-kdbx-banner dsh-kdbx-banner-error" role="alert">
+            <Icon name="warning" size={15} />
+            <span>{describeError(tt, localFile.lastError)}</span>
+            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-accent" disabled={busy} onClick={() => void downloadCopyNow()}>
+              {tt('toolbar.downloadCopy')}
+            </button>
+            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" disabled={busy} onClick={() => void saveToDeviceNow()}>
+              {tt('toolbar.saveToDevice')}
+            </button>
+          </div>
+        ) : localFile && localFile.needsDownload ? (
+          <div className="dsh-kdbx-banner" role="status">
+            <Icon name="info" size={15} />
+            <span>{tt('toolbar.unsavedToDevice')}</span>
+            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-accent" disabled={busy} onClick={() => void saveToDeviceNow()}>
+              {tt('toolbar.saveToDevice')}
+            </button>
+          </div>
+        ) : null}
+        {editorDirty ? (
+          <div className="dsh-kdbx-banner" role="status">
+            <Icon name="info" size={15} />
+            <span>{tt('toolbar.unsavedBanner')}</span>
+          </div>
+        ) : null}
 
         <section className="dsh-kdbx-detail" aria-label={entry ? entryDisplayTitle(tt, entry) : tt('group.title')}>
           {entryLoading && !entry ? (
@@ -1323,6 +1300,7 @@ function VaultWorkspace({
               onBackToList={() => void leaveEntry()}
               onDirtyChange={setEditorDirty}
               saveRef={entrySaveRef}
+              deleteRef={entryDeleteRef}
             />
           ) : selectedTreeNode && (!narrow || groupDetailsOpen) ? (
             <GroupDetails
@@ -1349,7 +1327,7 @@ function VaultWorkspace({
             />
           )}
         </section>
-      </div>
+      </main>
 
       {newGroupOpen ? (
         <Modal
@@ -1862,122 +1840,138 @@ function KdbxApp({ tt }) {
     : (pendingHostTarget
       ? pendingHostTarget.path
       : (pendingFile ? pendingFile.fileName : (workspaceRoot || tt('files.chooseHint'))))
+  const currentFilePath = vault ? vault.path : (pendingHostTarget ? pendingHostTarget.path : '')
+  const currentListedFile = Boolean(currentFilePath && workspaceFiles.some((file) => file.path === currentFilePath))
+  const canRemoveCurrentFile = Boolean(currentListedFile && !hiddenPaths.has(currentFilePath))
+
+  const fileSidebar = (
+    <div className="dsh-kdbx-filebar">
+      <div className="dsh-kdbx-filebar-top">
+        <span className="dsh-kdbx-filebar-logo" aria-hidden="true"><Icon name="shield" size={16} /></span>
+        <select
+          className="dsh-kdbx-vault-select"
+          aria-label={tt('files.selectPlaceholder')}
+          value={selectedKey}
+          disabled={switching}
+          onChange={(event) => void handleSelectValue(event.target.value)}
+        >
+          {!selectedKey ? <option value="">{tt('files.selectPlaceholder')}</option> : null}
+          {fileOptions.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
+      </div>
+      <span className="dsh-kdbx-filebar-sub" title={headerSubtitle}>{headerSubtitle}</span>
+      <div className="dsh-kdbx-filebar-actions">
+        <button
+          type="button"
+          className="dsh-kdbx-btn dsh-kdbx-btn-small"
+          title={tt('files.refreshTitle', { root: workspaceRoot })}
+          disabled={workspaceLoading}
+          onClick={() => void loadWorkspaceFiles()}
+        >
+          <Icon name="refresh" size={12} /> {tt('files.refresh')}
+        </button>
+        <button
+          type="button"
+          className="dsh-kdbx-btn dsh-kdbx-btn-small"
+          disabled={uploading}
+          onClick={() => void handleUpload()}
+        >
+          {uploading
+            ? <Spinner label={tt('files.uploading')} />
+            : <><Icon name="upload" size={12} /> {tt('files.upload')}</>}
+        </button>
+        <button
+          type="button"
+          className="dsh-kdbx-btn dsh-kdbx-btn-small"
+          disabled={!canRemoveCurrentFile}
+          title={tt('files.removeCurrentTitle')}
+          onClick={() => {
+            if (currentFilePath) hideWorkspaceFile(currentFilePath)
+          }}
+        >
+          <Icon name="close" size={12} /> {tt('files.removeShort')}
+        </button>
+      </div>
+      {workspaceError ? <div className="dsh-kdbx-workspace-empty" role="alert">{workspaceError}</div> : null}
+      {hiddenPaths.size > 0 ? (
+        <button type="button" className="dsh-kdbx-workspace-restore" onClick={restoreHiddenFiles}>
+          {tt('files.restore', { count: hiddenPaths.size })}
+        </button>
+      ) : null}
+    </div>
+  )
+
+  const lockedFileList = (
+    <div className="dsh-kdbx-filelist" aria-label={tt('files.title')}>
+      <div className="dsh-kdbx-filelist-head">
+        <Icon name="folder" size={13} />
+        <span>{tt('files.title')}</span>
+      </div>
+      {workspaceLoading && workspaceFiles.length === 0 ? (
+        <div className="dsh-kdbx-workspace-empty">{tt('files.loading')}</div>
+      ) : visibleFiles.length === 0 ? (
+        <div className="dsh-kdbx-workspace-empty">{tt('files.empty')}</div>
+      ) : visibleFiles.map((file) => {
+        const open = allOpenVaults.find((item) => item.path === file.path)
+        const current = Boolean(
+          (vault && vault.path === file.path)
+          || (pendingHostTarget && pendingHostTarget.path === file.path),
+        )
+        const label = file.source === 'plugin'
+          ? `${file.fileName} · ${tt('files.plugin')}`
+          : (file.relative || file.fileName)
+        return (
+          <div className="dsh-kdbx-file-rowwrap" data-current={current ? 'true' : undefined} key={file.path}>
+            <button
+              type="button"
+              className="dsh-kdbx-file-row"
+              title={file.path}
+              onClick={() => void handleSelectValue(open ? `open:${open.id}` : `host:${file.path}`)}
+            >
+              <Icon name={open ? 'unlock' : 'file'} size={13} />
+              <span className="dsh-kdbx-file-row-name">{label}</span>
+            </button>
+            <button
+              type="button"
+              className="dsh-kdbx-file-row-remove"
+              title={tt('files.remove')}
+              aria-label={`${tt('files.remove')} ${file.fileName}`}
+              onClick={() => hideWorkspaceFile(file.path)}
+            >
+              <Icon name="close" size={12} />
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  )
 
   return (
     <div className="dsh-kdbx-shell">
       <style>{STYLES}</style>
       <div className="dsh-kdbx-panel">
-        <div className="dsh-kdbx-root">
-          <div className="dsh-kdbx-page">
-            <header className="dsh-kdbx-topbar">
-              <div className="dsh-kdbx-topbar-main">
-                <div className="dsh-kdbx-heading">
-                  <span className="dsh-kdbx-logo" aria-hidden="true"><Icon name="shield" size={22} /></span>
-                  <div className="dsh-kdbx-titlewrap">
-                    <select
-                      className="dsh-kdbx-vault-select"
-                      aria-label={tt('files.selectPlaceholder')}
-                      value={selectedKey}
-                      disabled={switching}
-                      onChange={(event) => void handleSelectValue(event.target.value)}
-                    >
-                      {!selectedKey ? <option value="">{tt('files.selectPlaceholder')}</option> : null}
-                      {fileOptions.map((option) => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                      ))}
-                    </select>
-                    <span className="dsh-kdbx-sub" title={headerSubtitle}>{headerSubtitle}</span>
-                  </div>
-                </div>
-                <div className="dsh-kdbx-headactions">
-                  <div className="dsh-kdbx-workspace-bar">
-                    <div className="dsh-kdbx-workspace-head">
-                      <span className="dsh-kdbx-workspace-title">
-                        <Icon name="folder" size={13} />
-                        {tt('files.title')}
-                      </span>
-                      <span className="dsh-kdbx-workspace-path" title={workspaceRoot}>{workspaceRoot}</span>
-                      <button
-                        type="button"
-                        className="dsh-kdbx-btn dsh-kdbx-btn-small"
-                        title={tt('files.refreshTitle', { root: workspaceRoot })}
-                        disabled={workspaceLoading}
-                        onClick={() => void loadWorkspaceFiles()}
-                      >
-                        <Icon name="refresh" size={12} /> {tt('files.refresh')}
-                      </button>
-                      <button
-                        type="button"
-                        className="dsh-kdbx-btn dsh-kdbx-btn-small"
-                        disabled={uploading}
-                        onClick={() => void handleUpload()}
-                      >
-                        {uploading
-                          ? <Spinner label={tt('files.uploading')} />
-                          : <><Icon name="upload" size={12} /> {tt('files.upload')}</>}
-                      </button>
-                    </div>
-                    {workspaceError ? <div className="dsh-kdbx-workspace-empty" role="alert">{workspaceError}</div> : null}
-                    <div className="dsh-kdbx-workspace-files">
-                      {workspaceLoading && workspaceFiles.length === 0 ? (
-                        <span className="dsh-kdbx-workspace-empty">{tt('files.loading')}</span>
-                      ) : visibleFiles.length === 0 ? (
-                        <span className="dsh-kdbx-workspace-empty">{tt('files.empty')}</span>
-                      ) : visibleFiles.map((file) => {
-                        const open = allOpenVaults.find((item) => item.path === file.path)
-                        const current = Boolean(
-                          (vault && vault.path === file.path)
-                          || (pendingHostTarget && pendingHostTarget.path === file.path),
-                        )
-                        const label = file.source === 'plugin'
-                          ? `${file.fileName} · ${tt('files.plugin')}`
-                          : (file.relative || file.fileName)
-                        return (
-                          <span className="dsh-kdbx-file-pill" data-current={current ? 'true' : undefined} key={file.path}>
-                            <button
-                              type="button"
-                              className="dsh-kdbx-file-pill-main"
-                              title={file.path}
-                              onClick={() => void handleSelectValue(open ? `open:${open.id}` : `host:${file.path}`)}
-                            >
-                              <Icon name={open ? 'unlock' : 'file'} size={12} />
-                              <span>{label}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="dsh-kdbx-file-pill-remove"
-                              title={tt('files.remove')}
-                              aria-label={`${tt('files.remove')} ${file.fileName}`}
-                              onClick={() => hideWorkspaceFile(file.path)}
-                            >
-                              <Icon name="close" size={12} />
-                            </button>
-                          </span>
-                        )
-                      })}
-                    </div>
-                    {hiddenPaths.size > 0 ? (
-                      <button type="button" className="dsh-kdbx-workspace-restore" onClick={restoreHiddenFiles}>
-                        {tt('files.restore', { count: hiddenPaths.size })}
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            </header>
-            {vault ? (
-              <VaultWorkspace
-                key={vault.id}
-                tt={tt}
-                vault={vault}
-                config={config}
-                onVaultChange={handleVaultChange}
-                onLocked={handleLocked}
-                onQueueDownload={queueDownload}
-                notify={notify}
-                draftGuardRef={draftGuardRef}
-              />
-            ) : (
+        {vault ? (
+          <VaultWorkspace
+            key={vault.id}
+            tt={tt}
+            vault={vault}
+            config={config}
+            onVaultChange={handleVaultChange}
+            onLocked={handleLocked}
+            onQueueDownload={queueDownload}
+            notify={notify}
+            draftGuardRef={draftGuardRef}
+            sidebarHeader={fileSidebar}
+          />
+        ) : (
+          <div className="dsh-kdbx-app dsh-kdbx-locked">
+            <aside className="dsh-kdbx-sidebar">
+              {fileSidebar}
+              {lockedFileList}
+            </aside>
+            <main className="dsh-kdbx-main">
               <UnlockView
                 tt={tt}
                 config={config}
@@ -1986,9 +1980,9 @@ function KdbxApp({ tt }) {
                 initialHostTarget={pendingHostTarget}
                 onOpened={handleOpened}
               />
-            )}
+            </main>
           </div>
-        </div>
+        )}
         {downloadPrompt ? (
           <Modal
             title={tt('download.title')}
