@@ -1733,6 +1733,8 @@ function KdbxApp({ tt }) {
     event.preventDefault()
     event.stopPropagation()
     const isContext = event.type === 'contextmenu'
+    const menuWidth = 184
+    const menuHeight = 92
     let x
     let y
     if (isContext) {
@@ -1743,8 +1745,6 @@ function KdbxApp({ tt }) {
       x = rect.right - menuWidth
       y = rect.bottom + 4
     }
-    const menuWidth = 184
-    const menuHeight = 92
     if (typeof window !== 'undefined') {
       x = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8))
       y = Math.max(8, Math.min(y, window.innerHeight - menuHeight - 8))
