@@ -472,10 +472,10 @@ function UnlockView({
                   ? 'panel.securityNoteNew'
                   : (hostTarget ? 'panel.securityNoteHost' : 'panel.securityNoteDevice'))}
               </div>
-              <button type="submit" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={busy || picking}>
+              <button type="submit" className="dsh-kdbx-btn dsh-kdbx-btn-primary dsh-kdbx-unlock-submit" disabled={busy || picking}>
                 {busy
                   ? <Spinner label={tt(mode === 'create' ? 'panel.creating' : 'panel.unlocking')} />
-                  : <><Icon name={mode === 'create' ? 'plus' : 'unlock'} size={15} /> {tt(mode === 'create' ? 'panel.create' : 'panel.unlock')}</>}
+                  : <><Icon name={mode === 'create' ? 'plus' : 'unlock'} size={16} /> {tt(mode === 'create' ? 'panel.create' : 'panel.unlock')}</>}
               </button>
             </>
           ) : (

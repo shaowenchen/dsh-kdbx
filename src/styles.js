@@ -1227,6 +1227,47 @@ body[data-ds-dark-theme] .dsh-kdbx-unlock { background: var(--dsw-alias-bg-base)
 .dsh-kdbx-panel .dsh-kdbx-unlock-form > .dsh-kdbx-btn-primary {
   min-height: 40px; border-radius: 9px; font-size: 13.5px; font-weight: 600;
 }
+.dsh-kdbx-panel .dsh-kdbx-unlock-form > .dsh-kdbx-unlock-submit {
+  width: 100%; min-height: 44px; margin-top: 2px; gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--dsh-kdbx-accent) 78%, #000 8%);
+  border-radius: 10px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, var(--dsh-kdbx-accent)) 88%, #fff 12%) 0%,
+    var(--dsw-alias-button-primary-fill, var(--dsh-kdbx-accent)) 100%
+  );
+  color: var(--dsw-alias-label-primary-foreground, #fff);
+  font-size: 14px; font-weight: 600; letter-spacing: .01em;
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--dsh-kdbx-accent) 28%, transparent),
+    0 6px 14px -6px color-mix(in srgb, var(--dsh-kdbx-accent) 45%, transparent);
+  transition: transform .12s ease, box-shadow .15s ease, filter .15s ease, background .15s ease;
+}
+.dsh-kdbx-panel .dsh-kdbx-unlock-form > .dsh-kdbx-unlock-submit svg { opacity: 1; }
+.dsh-kdbx-panel .dsh-kdbx-unlock-form > .dsh-kdbx-unlock-submit:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--dsh-kdbx-accent) 85%, #000 8%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, var(--dsh-kdbx-accent)) 94%, #fff 6%) 0%,
+    var(--dsw-alias-button-primary-hover, var(--dsh-kdbx-accent)) 100%
+  );
+  color: var(--dsw-alias-label-primary-foreground, #fff);
+  filter: brightness(1.03);
+  transform: translateY(-1px);
+  box-shadow:
+    0 2px 4px color-mix(in srgb, var(--dsh-kdbx-accent) 30%, transparent),
+    0 10px 20px -8px color-mix(in srgb, var(--dsh-kdbx-accent) 55%, transparent);
+}
+.dsh-kdbx-panel .dsh-kdbx-unlock-form > .dsh-kdbx-unlock-submit:active:not(:disabled) {
+  transform: translateY(0);
+  filter: brightness(.97);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--dsh-kdbx-accent) 28%, transparent),
+    0 3px 8px -4px color-mix(in srgb, var(--dsh-kdbx-accent) 40%, transparent);
+}
+.dsh-kdbx-panel .dsh-kdbx-unlock-form > .dsh-kdbx-unlock-submit:disabled {
+  box-shadow: none; filter: none; transform: none; opacity: .55;
+}
 .dsh-kdbx-panel .dsh-kdbx-unlock-note { padding-top: 12px; font-size: 12px; }
 .dsh-kdbx-panel .dsh-kdbx-unlock-inner .dsh-kdbx-file-card {
   background: var(--dsw-alias-bg-layer-2, var(--dsh-kdbx-surface-strong));
