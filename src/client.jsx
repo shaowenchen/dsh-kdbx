@@ -1740,10 +1740,10 @@ function KdbxApp({ tt }) {
       y = event.clientY
     } else {
       const rect = event.currentTarget.getBoundingClientRect()
-      x = rect.right
-      y = rect.bottom + 2
+      x = rect.right - menuWidth
+      y = rect.bottom + 4
     }
-    const menuWidth = 196
+    const menuWidth = 184
     const menuHeight = 92
     if (typeof window !== 'undefined') {
       x = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8))
@@ -1920,6 +1920,7 @@ function KdbxApp({ tt }) {
                 title={tt('files.moreActions')}
                 aria-label={`${tt('files.moreActions')} ${file.fileName}`}
                 aria-haspopup="menu"
+                aria-expanded={fileMenu && fileMenu.file.path === file.path ? 'true' : undefined}
                 onClick={(event) => openFileMenuAt(event, file)}
               >
                 <Icon name="more" size={14} />
@@ -2080,7 +2081,8 @@ function KdbxApp({ tt }) {
                   setFileMenu(null)
                 }}
               >
-                {tt('files.remove')}
+                <Icon name="close" size={14} />
+                <span>{tt('files.remove')}</span>
               </button>
               <button
                 type="button"
@@ -2089,7 +2091,8 @@ function KdbxApp({ tt }) {
                 data-danger="true"
                 onClick={() => void removeVaultFile(fileMenu.file)}
               >
-                {tt('files.deleteFile')}
+                <Icon name="trash" size={14} />
+                <span>{tt('files.deleteFile')}</span>
               </button>
             </div>
           </div>
