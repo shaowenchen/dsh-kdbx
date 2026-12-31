@@ -87,6 +87,6 @@ test('plugin Config exposes documented defaults', async () => {
   assert.equal(defaults.maxUploadBytes, 67108864)
   assert.equal(defaults.maxOpenVaults, 8)
   assert.equal(defaults.maxKdfMemoryMiB, 1024)
-  assert.equal(defaults.maxKdfIterations, 100)
+  assert.equal(defaults.maxKdfIterations, 1000)
   assert.equal(defaults.maxAesKdfRounds, 100000000)
 })

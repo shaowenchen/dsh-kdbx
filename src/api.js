@@ -55,6 +55,7 @@ export function makeT(bound) {
 export function describeError(tt, error) {
   const code = error && typeof error === 'object' ? error.code : undefined
   const message = error instanceof Error ? error.message : String(error ?? '')
+  if (code === 'unsupported-feature' && message) return message
   if (code === 'attachment-exists') return tt('entry.attachmentExisting')
   const key = code ? ERROR_KEYS[code] : undefined
   if (key) return tt(key, { message })

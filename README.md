@@ -224,7 +224,7 @@ Change these defaults with an `id: dsh-kdbx` override in the profile's
 | `maxUploadBytes` | `67108864` (64 MiB) | KDBX file size accepted when a browser uploads a local file. The body is base64-encoded JSON, so the actual request is larger. |
 | `maxOpenVaults` | `8` | Maximum unlocked vaults kept in Host memory. |
 | `maxKdfMemoryMiB` | `1024` | Maximum Argon2 memory cost accepted from a KDBX file. Raise it for unusually memory-hard vaults. |
-| `maxKdfIterations` | `100` | Maximum Argon2 pass count accepted from a KDBX file. |
+| `maxKdfIterations` | `1000` | Maximum Argon2 pass count accepted from a KDBX file. Raise it for unusually strong vaults. |
 | `maxAesKdfRounds` | `100000000` | Maximum AES-KDF rounds accepted from a KDBX file. |
 
 ## Agent tools

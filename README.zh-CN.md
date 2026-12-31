@@ -119,7 +119,7 @@ dsh plugin --profile web add github:shaowenchen/dsh-kdbx
 | `maxUploadBytes` | `67108864`（64 MiB） | 浏览器上传本地 KDBX 文件时允许的大小上限。请求体使用 base64 JSON，因此实际请求更大。 |
 | `maxOpenVaults` | `8` | Host 内存中同时保持解锁的密码库数量上限。 |
 | `maxKdfMemoryMiB` | `1024` | 接受 KDBX 文件请求的 Argon2 内存上限（MiB）。可按需提高以打开内存开销较大的密码库。 |
-| `maxKdfIterations` | `100` | 接受 KDBX 文件请求的 Argon2 迭代次数上限。 |
+| `maxKdfIterations` | `1000` | 接受 KDBX 文件请求的 Argon2 迭代次数上限。可按需提高以打开强度较高的密码库。 |
 | `maxAesKdfRounds` | `100000000` | 接受 KDBX 文件请求的 AES-KDF 轮数上限。 |
 
 ## 代理工具

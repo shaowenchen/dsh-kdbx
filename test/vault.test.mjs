@@ -599,6 +599,23 @@ test('oversized KDF costs are rejected before key derivation', async (t) => {
   )
 })
 
+test('Argon2 vaults with more than 100 passes unlock with default limits', async (t) => {
+  const { dir, store } = await setup(t)
+  const file = join(dir, 'strong.kdbx')
+  const credentials = new kdbxweb.Credentials(kdbxweb.ProtectedValue.fromString('pw'))
+  const db = kdbxweb.Kdbx.create(credentials, 'Strong')
+  db.setKdf(kdbxweb.Consts.KdfId.Argon2d)
+  const parameters = db.header.kdfParameters
+  const VT = kdbxweb.VarDictionary.ValueType
+  parameters.set('M', VT.UInt64, kdbxweb.Int64.from(8 * 1024 * 1024))
+  parameters.set('I', VT.UInt64, kdbxweb.Int64.from(122))
+  parameters.set('P', VT.UInt32, 2)
+  await writeFile(file, Buffer.from(await db.save()))
+
+  const session = await store.unlock({ path: file, password: 'pw' })
+  assert.equal(session.db.header.kdfParameters.get('I').value, 122)
+})
+
 test('entry summaries fall back from a missing title to username and URL without using secrets', async (t) => {
   const { dir, store } = await setup(t)
   const file = join(dir, 'fallback.kdbx')
