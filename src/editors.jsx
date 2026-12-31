@@ -1101,20 +1101,83 @@ const DEFAULT_GENERATOR = {
   includeNumber: false,
 }
 
+function generatorStrength(bits) {
+  const value = Math.max(0, Number(bits) || 0)
+  const percent = Math.min(100, Math.max(6, Math.round((value / 128) * 100)))
+  if (value < 45) return { key: 'gen.strengthWeak', level: 'weak', percent }
+  if (value < 70) return { key: 'gen.strengthFair', level: 'fair', percent }
+  if (value < 100) return { key: 'gen.strengthStrong', level: 'strong', percent }
+  return { key: 'gen.strengthVeryStrong', level: 'very', percent }
+}
+
+function GeneratorRangeField({ label, value, min, max, onChange }) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => {
+    setDraft(String(value))
+  }, [value])
+  const numeric = Number(value)
+  const clamped = Number.isFinite(numeric)
+    ? Math.max(min, Math.min(max, Math.round(numeric)))
+    : min
+  return (
+    <Field label={label}>
+      <div className="dsh-kdbx-generator-range">
+        <input
+          className="dsh-kdbx-range"
+          type="range"
+          min={min}
+          max={max}
+          step={1}
+          value={clamped}
+          aria-label={label}
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+        <input
+          className="dsh-kdbx-input dsh-kdbx-generator-number"
+          type="number"
+          min={min}
+          max={max}
+          step={1}
+          value={draft}
+          aria-label={label}
+          onChange={(event) => {
+            const raw = event.target.value
+            setDraft(raw)
+            if (raw === '') return
+            const next = Number(raw)
+            if (Number.isFinite(next) && next >= min && next <= max) {
+              onChange(Math.round(next))
+            }
+          }}
+          onBlur={() => setDraft(String(value))}
+        />
+      </div>
+    </Field>
+  )
+}
+
 export function GeneratorDialog({ tt, onClose, onUse, notify }) {
   const [options, setOptions] = useState(DEFAULT_GENERATOR)
+  const optionsRef = useRef(DEFAULT_GENERATOR)
+  optionsRef.current = options
   const [result, setResult] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const requestRef = useRef(0)
+  const debounceRef = useRef(null)
 
   async function generate(opts) {
     if (
       opts.mode !== 'passphrase'
       && !opts.lowercase && !opts.uppercase && !opts.digits && !opts.symbols
     ) {
+      requestRef.current += 1
+      setBusy(false)
+      setResult(null)
       setError(tt('gen.needClass'))
       return
     }
+    const requestId = ++requestRef.current
     setBusy(true)
     setError('')
     try {
@@ -1131,22 +1194,49 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
         capitalize: opts.capitalize,
         includeNumber: opts.includeNumber,
       }))
+      if (requestId !== requestRef.current) return
       setResult(payload)
     } catch (err) {
+      if (requestId !== requestRef.current) return
+      setResult(null)
       setError(tt('gen.error', { message: describeError(tt, err) }))
     } finally {
-      setBusy(false)
+      if (requestId === requestRef.current) setBusy(false)
     }
   }
 
   useEffect(() => {
     void generate(DEFAULT_GENERATOR)
+    return () => {
+      requestRef.current += 1
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
   }, [])
 
+  function scheduleGenerate(next) {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => {
+      debounceRef.current = null
+      void generate(next)
+    }, 150)
+  }
+
   function setOption(key, value) {
-    setOptions((current) => ({ ...current, [key]: value }))
-    setResult(null)
+    const next = { ...optionsRef.current, [key]: value }
+    optionsRef.current = next
+    setOptions(next)
+    requestRef.current += 1
+    setBusy(true)
     setError('')
+    scheduleGenerate(next)
+  }
+
+  function regenerate() {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current)
+      debounceRef.current = null
+    }
+    void generate(optionsRef.current)
   }
 
   async function useResult() {
@@ -1154,6 +1244,9 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
     if (typeof onUse === 'function') onUse(result.value)
     onClose()
   }
+
+  const strength = result ? generatorStrength(result.entropyBits) : null
+  const resultReady = Boolean(result && result.value) && !busy
 
   return (
     <Modal
@@ -1166,17 +1259,17 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
           <button
             type="button"
             className="dsh-kdbx-btn"
-            disabled={!result || !result.value}
+            disabled={!resultReady}
             onClick={() => void copyText(result.value).then((copied) => notify(tt(copied ? 'gen.copied' : 'common.copyFailed')))}
           >
             <Icon name="copy" size={14} /> {tt('common.copy')}
           </button>
           {typeof onUse === 'function' ? (
-            <button type="button" className="dsh-kdbx-btn" disabled={!result || !result.value} onClick={() => void useResult()}>
+            <button type="button" className="dsh-kdbx-btn" disabled={!resultReady} onClick={() => void useResult()}>
               {tt('gen.use')}
             </button>
           ) : null}
-          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={busy} onClick={() => void generate(options)}>
+          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={busy} onClick={regenerate}>
             {tt('gen.regenerate')}
           </button>
         </>
@@ -1203,27 +1296,40 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
         </button>
       </div>
       {error ? <div className="dsh-kdbx-inline-error" role="alert">{error}</div> : null}
-      <div className="dsh-kdbx-generator-result" aria-live="polite">
-        <div className="dsh-kdbx-field-label">{tt('gen.result')}</div>
-        <div className="dsh-kdbx-generator-value">
-          {busy ? <Spinner label={tt('common.loading')} /> : (result?.value || '—')}
+      <div className="dsh-kdbx-generator-result" aria-live="polite" aria-busy={busy ? 'true' : undefined}>
+        <div className="dsh-kdbx-generator-result-head">
+          <span className="dsh-kdbx-field-label">{tt('gen.result')}</span>
+          {busy ? <Spinner label={tt('gen.generating')} /> : null}
         </div>
-        {result?.entropyBits ? (
-          <div className="dsh-kdbx-muted">{tt('gen.entropy', { bits: result.entropyBits })}</div>
+        <div className={`dsh-kdbx-generator-value${busy ? ' dsh-kdbx-generator-value-busy' : ''}`}>
+          {result?.value || '—'}
+        </div>
+        {result ? (
+          <div className="dsh-kdbx-generator-meta">
+            <span>{tt('gen.entropy', { bits: result.entropyBits })}</span>
+            <span>{tt('gen.lengthInfo', { length: result.length })}</span>
+            {strength ? (
+              <span className="dsh-kdbx-generator-strength" data-level={strength.level}>
+                {tt(strength.key)}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {strength ? (
+          <div className="dsh-kdbx-generator-meter" aria-hidden="true">
+            <span data-level={strength.level} style={{ width: `${strength.percent}%` }} />
+          </div>
         ) : null}
       </div>
       {options.mode === 'password' ? (
         <>
-          <Field label={tt('gen.length')}>
-            <input
-              className="dsh-kdbx-input"
-              type="number"
-              min="4"
-              max="256"
-              value={options.length}
-              onChange={(event) => setOption('length', Number(event.target.value))}
-            />
-          </Field>
+          <GeneratorRangeField
+            label={tt('gen.length')}
+            value={options.length}
+            min={4}
+            max={256}
+            onChange={(value) => setOption('length', value)}
+          />
           <div className="dsh-kdbx-check-grid">
             <Switch label={tt('gen.lowercase')} checked={options.lowercase} onChange={(value) => setOption('lowercase', value)} />
             <Switch label={tt('gen.uppercase')} checked={options.uppercase} onChange={(value) => setOption('uppercase', value)} />
@@ -1231,23 +1337,17 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
             <Switch label={tt('gen.symbols')} checked={options.symbols} onChange={(value) => setOption('symbols', value)} />
             <Switch label={tt('gen.excludeAmbiguous')} checked={options.excludeAmbiguous} onChange={(value) => setOption('excludeAmbiguous', value)} />
           </div>
-          <button type="button" className="dsh-kdbx-btn" onClick={() => void generate(options)}>
-            {tt('gen.generate')}
-          </button>
         </>
       ) : (
         <>
           <div className="dsh-kdbx-form-grid">
-            <Field label={tt('gen.words')}>
-              <input
-                className="dsh-kdbx-input"
-                type="number"
-                min="2"
-                max="20"
-                value={options.words}
-                onChange={(event) => setOption('words', Number(event.target.value))}
-              />
-            </Field>
+            <GeneratorRangeField
+              label={tt('gen.words')}
+              value={options.words}
+              min={2}
+              max={20}
+              onChange={(value) => setOption('words', value)}
+            />
             <Field label={tt('gen.separator')}>
               <input
                 className="dsh-kdbx-input"
@@ -1261,9 +1361,6 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
             <Switch label={tt('gen.capitalize')} checked={options.capitalize} onChange={(value) => setOption('capitalize', value)} />
             <Switch label={tt('gen.includeNumber')} checked={options.includeNumber} onChange={(value) => setOption('includeNumber', value)} />
           </div>
-          <button type="button" className="dsh-kdbx-btn" onClick={() => void generate(options)}>
-            {tt('gen.generate')}
-          </button>
         </>
       )}
     </Modal>
