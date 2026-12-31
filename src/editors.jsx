@@ -1111,48 +1111,27 @@ function generatorStrength(bits) {
 }
 
 function GeneratorRangeField({ label, value, min, max, onChange }) {
-  const [draft, setDraft] = useState(String(value))
-  useEffect(() => {
-    setDraft(String(value))
-  }, [value])
   const numeric = Number(value)
   const clamped = Number.isFinite(numeric)
     ? Math.max(min, Math.min(max, Math.round(numeric)))
     : min
   return (
-    <Field label={label}>
-      <div className="dsh-kdbx-generator-range">
-        <input
-          className="dsh-kdbx-range"
-          type="range"
-          min={min}
-          max={max}
-          step={1}
-          value={clamped}
-          aria-label={label}
-          onChange={(event) => onChange(Number(event.target.value))}
-        />
-        <input
-          className="dsh-kdbx-input dsh-kdbx-generator-number"
-          type="number"
-          min={min}
-          max={max}
-          step={1}
-          value={draft}
-          aria-label={label}
-          onChange={(event) => {
-            const raw = event.target.value
-            setDraft(raw)
-            if (raw === '') return
-            const next = Number(raw)
-            if (Number.isFinite(next) && next >= min && next <= max) {
-              onChange(Math.round(next))
-            }
-          }}
-          onBlur={() => setDraft(String(value))}
-        />
-      </div>
-    </Field>
+    <label className="dsh-kdbx-generator-slider">
+      <span className="dsh-kdbx-generator-slider-head">
+        <span className="dsh-kdbx-field-label">{label}</span>
+        <span className="dsh-kdbx-generator-slider-value">{clamped}</span>
+      </span>
+      <input
+        className="dsh-kdbx-range"
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={clamped}
+        aria-label={label}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
   )
 }
 
@@ -1258,20 +1237,17 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
           <button type="button" className="dsh-kdbx-btn" onClick={onClose}>{tt('common.close')}</button>
           <button
             type="button"
-            className="dsh-kdbx-btn"
+            className={`dsh-kdbx-btn${typeof onUse === 'function' ? '' : ' dsh-kdbx-btn-primary'}`}
             disabled={!resultReady}
             onClick={() => void copyText(result.value).then((copied) => notify(tt(copied ? 'gen.copied' : 'common.copyFailed')))}
           >
             <Icon name="copy" size={14} /> {tt('common.copy')}
           </button>
           {typeof onUse === 'function' ? (
-            <button type="button" className="dsh-kdbx-btn" disabled={!resultReady} onClick={() => void useResult()}>
+            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={!resultReady} onClick={() => void useResult()}>
               {tt('gen.use')}
             </button>
           ) : null}
-          <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={busy} onClick={regenerate}>
-            {tt('gen.regenerate')}
-          </button>
         </>
       )}
     >
@@ -1299,7 +1275,17 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
       <div className="dsh-kdbx-generator-result" aria-live="polite" aria-busy={busy ? 'true' : undefined}>
         <div className="dsh-kdbx-generator-result-head">
           <span className="dsh-kdbx-field-label">{tt('gen.result')}</span>
-          {busy ? <Spinner label={tt('gen.generating')} /> : null}
+          <div className="dsh-kdbx-generator-result-actions">
+            {busy ? <Spinner label={tt('gen.generating')} /> : null}
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-generator-again"
+              disabled={busy}
+              onClick={regenerate}
+            >
+              <Icon name="refresh" size={12} /> {tt('gen.another')}
+            </button>
+          </div>
         </div>
         <div className={`dsh-kdbx-generator-value${busy ? ' dsh-kdbx-generator-value-busy' : ''}`}>
           {result?.value || '—'}

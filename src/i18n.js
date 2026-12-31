@@ -335,6 +335,7 @@ export const ZH = {
   'gen.error': '生成失败：{message}',
   'gen.needClass': '至少选择一种字符类型',
   'gen.regenerate': '重新生成',
+  'gen.another': '换一个',
   'gen.copied': '已复制生成结果',
 
   'modal.close': '关闭',
@@ -802,6 +803,7 @@ export const EN = {
   'gen.error': 'Generation failed: {message}',
   'gen.needClass': 'Select at least one character class',
   'gen.regenerate': 'Regenerate',
+  'gen.another': 'Another',
   'gen.copied': 'Generated value copied',
 
   'modal.close': 'Close',

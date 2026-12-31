@@ -1656,6 +1656,12 @@ body:has(.dsh-kdbx-shell) [data-sidebar-drawer="true"] [data-global-panel] {
 .dsh-kdbx-panel .dsh-kdbx-generator-result-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 18px;
 }
+.dsh-kdbx-panel .dsh-kdbx-generator-result-actions {
+  display: flex; align-items: center; gap: 8px; flex: none;
+}
+.dsh-kdbx-panel .dsh-kdbx-generator-again {
+  min-height: 28px; padding: 0 8px; border-radius: 8px; font-size: 11.5px;
+}
 .dsh-kdbx-panel .dsh-kdbx-generator-result-head .dsh-kdbx-spinner-wrap { font-size: 11.5px; }
 .dsh-kdbx-panel .dsh-kdbx-generator-value { font-size: 20px; line-height: 1.35; }
 .dsh-kdbx-panel .dsh-kdbx-generator-value-busy { opacity: .5; }
@@ -1693,19 +1699,22 @@ body:has(.dsh-kdbx-shell) [data-sidebar-drawer="true"] [data-global-panel] {
   background: color-mix(in srgb, var(--dsh-kdbx-accent) 72%, transparent);
 }
 .dsh-kdbx-panel .dsh-kdbx-generator-meter > span[data-level="very"] { background: var(--dsh-kdbx-accent); }
-.dsh-kdbx-panel .dsh-kdbx-generator-range {
-  display: flex; align-items: center; gap: 10px; min-width: 0;
+.dsh-kdbx-panel .dsh-kdbx-generator-slider {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0;
+}
+.dsh-kdbx-panel .dsh-kdbx-generator-slider-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.dsh-kdbx-panel .dsh-kdbx-generator-slider-value {
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
 }
 .dsh-kdbx-panel .dsh-kdbx-range {
-  flex: 1; min-width: 0; height: 24px; margin: 0;
+  width: 100%; min-width: 0; height: 24px; margin: 0;
   accent-color: var(--dsh-kdbx-accent); cursor: pointer;
-}
-.dsh-kdbx-panel .dsh-kdbx-generator-number {
-  flex: none; width: 78px; min-height: 36px; padding: 0 8px;
-  text-align: center; font-variant-numeric: tabular-nums;
 }
 @media (pointer: coarse) {
   .dsh-kdbx-panel .dsh-kdbx-range { height: 40px; }
-  .dsh-kdbx-panel .dsh-kdbx-generator-number { min-height: 44px; }
+  .dsh-kdbx-panel .dsh-kdbx-generator-again { min-height: 40px; }
 }
 `
