@@ -191,6 +191,10 @@ The file picker
 on phones and tablets is the operating system's file chooser; primary controls
 use larger touch targets and inputs avoid iOS focus zoom.
 
+While a vault is unlocked, a status bar at the top shows the idle auto-lock
+countdown and a progress bar, together with a **Lock now** button. User
+activity resets the countdown; an unsaved editor draft pauses it.
+
 ## Configuration
 
 Change these defaults with an `id: dsh-kdbx` override in the profile's

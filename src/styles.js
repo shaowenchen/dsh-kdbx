@@ -1587,4 +1587,67 @@ body:has(.dsh-kdbx-shell) [data-sidebar-drawer="true"] [data-global-panel] {
   .dsh-kdbx-panel .dsh-kdbx-mainbar-actions .dsh-kdbx-btn,
   .dsh-kdbx-panel .dsh-kdbx-list-actions .dsh-kdbx-btn { min-height: 40px; }
 }
+
+/* Idle auto-lock countdown bar */
+.dsh-kdbx-panel .dsh-kdbx-autolockbar {
+  flex: none; display: flex; align-items: center; gap: 12px;
+  min-height: 38px; padding: 4px 16px;
+  border-bottom: .5px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2, var(--dsh-kdbx-border)));
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+.dsh-kdbx-panel .dsh-kdbx-autolock-info {
+  display: flex; align-items: center; gap: 6px; flex: none;
+  min-width: 0; white-space: nowrap;
+}
+.dsh-kdbx-panel .dsh-kdbx-autolock-info > svg { flex: none; opacity: .78; }
+.dsh-kdbx-panel .dsh-kdbx-autolock-label { color: var(--dsw-alias-label-secondary); }
+.dsh-kdbx-panel .dsh-kdbx-autolock-time {
+  font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-kdbx-panel .dsh-kdbx-autolock-track {
+  position: relative; flex: 1 1 80px; min-width: 56px; height: 4px;
+  border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--dsw-alias-border-l2, var(--dsh-kdbx-border)) 55%, transparent);
+}
+.dsh-kdbx-panel .dsh-kdbx-autolock-fill {
+  display: block; height: 100%; border-radius: inherit;
+  background: var(--dsh-kdbx-accent);
+  transition: width .95s linear, background-color .2s ease, opacity .2s ease;
+}
+.dsh-kdbx-panel .dsh-kdbx-autolockbar[data-urgent="true"] .dsh-kdbx-autolock-fill {
+  background: var(--dsw-alias-state-warn-primary);
+}
+.dsh-kdbx-panel .dsh-kdbx-autolockbar[data-urgent="true"] .dsh-kdbx-autolock-time {
+  color: var(--dsw-alias-state-warn-primary);
+}
+.dsh-kdbx-panel .dsh-kdbx-autolockbar[data-state="paused"] .dsh-kdbx-autolock-fill {
+  opacity: .35;
+}
+.dsh-kdbx-panel .dsh-kdbx-autolockbar[data-state="off"] .dsh-kdbx-autolock-track,
+.dsh-kdbx-panel .dsh-kdbx-autolockbar[data-state="off"] .dsh-kdbx-autolock-fill {
+  opacity: .45;
+}
+.dsh-kdbx-panel .dsh-kdbx-autolockbar[data-state="locking"] .dsh-kdbx-autolock-fill {
+  opacity: .3;
+}
+.dsh-kdbx-panel .dsh-kdbx-autolock-lock {
+  flex: none; min-height: 30px; padding: 0 9px; border-radius: 8px;
+  font-size: 12px; white-space: nowrap;
+}
+@media (max-width: 1150px) {
+  .dsh-kdbx-panel .dsh-kdbx-autolockbar {
+    padding: 6px 12px; gap: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .dsh-kdbx-panel .dsh-kdbx-autolockbar {
+    padding: 4px 12px; gap: 8px; min-height: 40px;
+  }
+}
+@media (pointer: coarse) {
+  .dsh-kdbx-panel .dsh-kdbx-autolock-lock { min-height: 40px; }
+}
 `

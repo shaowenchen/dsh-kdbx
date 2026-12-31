@@ -63,6 +63,17 @@ function useNarrowLayout() {
   return narrow
 }
 
+function formatCountdown(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = total % 60
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  }
+  return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
 function fileNameOf(path) {
   const value = String(path || '')
   const index = Math.max(value.lastIndexOf('/'), value.lastIndexOf('\\'))
@@ -487,6 +498,111 @@ function UnlockView({
   )
 }
 
+function AutoLockBar({
+  tt,
+  minutes,
+  editorDirty,
+  lastActivityRef,
+  busy,
+  onLockNow,
+  onAutoLock,
+}) {
+  const [now, setNow] = useState(() => Date.now())
+  const [locking, setLocking] = useState(false)
+  const firedRef = useRef(false)
+  const autoLockRef = useRef(onAutoLock)
+  autoLockRef.current = onAutoLock
+  const minutesValue = Number(minutes)
+  const autoLockMs = Number.isFinite(minutesValue) && minutesValue > 0
+    ? minutesValue * 60_000
+    : 0
+
+  useEffect(() => {
+    if (!(autoLockMs > 0) || editorDirty) return undefined
+    const tick = () => {
+      const timestamp = Date.now()
+      setNow(timestamp)
+      if (lastActivityRef.current + autoLockMs - timestamp > 0) {
+        firedRef.current = false
+        return
+      }
+      if (firedRef.current) return
+      firedRef.current = true
+      setLocking(true)
+      Promise.resolve(autoLockRef.current?.())
+        .then((locked) => {
+          if (locked) return
+          firedRef.current = false
+          setLocking(false)
+        })
+        .catch(() => {
+          firedRef.current = false
+          setLocking(false)
+        })
+    }
+    tick()
+    const timer = setInterval(tick, 1000)
+    return () => clearInterval(timer)
+  }, [autoLockMs, editorDirty, lastActivityRef])
+
+  useEffect(() => {
+    if (!(autoLockMs > 0) || editorDirty) {
+      firedRef.current = false
+      setLocking(false)
+    }
+  }, [autoLockMs, editorDirty])
+
+  const state = autoLockMs <= 0 ? 'off' : (editorDirty ? 'paused' : (locking ? 'locking' : 'active'))
+  const remaining = autoLockMs > 0 && state === 'active'
+    ? Math.max(0, lastActivityRef.current + autoLockMs - now)
+    : 0
+  const ratio = autoLockMs > 0 && state === 'active'
+    ? Math.min(1, Math.max(0, remaining / autoLockMs))
+    : (state === 'paused' ? 1 : 0)
+  const urgent = state === 'active' && remaining <= 60_000
+  const percent = Math.round(ratio * 100)
+  let label
+  let time = ''
+  if (state === 'off') label = tt('autolock.off')
+  else if (state === 'paused') label = tt('autolock.paused')
+  else if (state === 'locking') label = tt('autolock.locking')
+  else {
+    label = tt('autolock.label')
+    time = formatCountdown(remaining)
+  }
+
+  return (
+    <div className="dsh-kdbx-autolockbar" data-state={state} data-urgent={urgent ? 'true' : undefined}>
+      <div className="dsh-kdbx-autolock-info">
+        <Icon name="clock" size={13} />
+        <span className="dsh-kdbx-autolock-label">{label}</span>
+        {time ? <strong className="dsh-kdbx-autolock-time">{time}</strong> : null}
+      </div>
+      <div
+        className="dsh-kdbx-autolock-track"
+        role="progressbar"
+        aria-label={tt('autolock.aria')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+      >
+        <span
+          className="dsh-kdbx-autolock-fill"
+          style={{ width: `${state === 'paused' ? 100 : percent}%` }}
+        />
+      </div>
+      <button
+        type="button"
+        className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-autolock-lock"
+        disabled={busy}
+        onClick={onLockNow}
+      >
+        <Icon name="lock" size={12} /> {tt('autolock.lockNow')}
+      </button>
+    </div>
+  )
+}
+
 function VaultWorkspace({
   tt,
   vault,
@@ -529,6 +645,18 @@ function VaultWorkspace({
   const groupSaveRef = useRef(null)
   const [askConfirm, confirmDialog] = useConfirm(tt)
   const lastTouch = useRef(Date.now())
+  const lastActivityRef = useRef(null)
+  if (lastActivityRef.current === null) {
+    const parsed = Date.parse(vault.lastAccessAt || '')
+    lastActivityRef.current = Number.isFinite(parsed) ? Math.min(parsed, Date.now()) : Date.now()
+  }
+  const editorDirtyRef = useRef(editorDirty)
+  editorDirtyRef.current = editorDirty
+  const previousDirtyRef = useRef(editorDirty)
+  if (previousDirtyRef.current !== editorDirty) {
+    if (!editorDirty) lastActivityRef.current = Date.now()
+    previousDirtyRef.current = editorDirty
+  }
   const localFile = useLocalFile(vaultId)
 
   const handleError = useCallback((err) => {
@@ -612,7 +740,8 @@ function VaultWorkspace({
       })
     }
     const onActivity = () => {
-      if (Date.now() - lastTouch.current < 15_000) return
+      lastActivityRef.current = Date.now()
+      if (Date.now() - lastTouch.current < 5_000) return
       touch()
     }
     for (const event of events) window.addEventListener(event, onActivity, { passive: true })
@@ -627,6 +756,14 @@ function VaultWorkspace({
       if (keepDraft) clearInterval(keepDraft)
     }
   }, [vaultId, handleError, editorDirty])
+
+  useEffect(() => {
+    const parsed = Date.parse(vault.lastAccessAt || '')
+    if (!Number.isFinite(parsed)) return
+    if (parsed > lastActivityRef.current && parsed <= Date.now()) {
+      lastActivityRef.current = parsed
+    }
+  }, [vault.lastAccessAt])
 
   useEffect(() => {
     if (!editorDirty) return undefined
@@ -888,6 +1025,26 @@ function VaultWorkspace({
     }
   }
 
+  const autoLockNow = useCallback(async () => {
+    if (editorDirtyRef.current) return false
+    try {
+      await post('lock', { vault: vaultId })
+      forgetLocalFile(vaultId)
+      notify(tt('toolbar.lockedToast'))
+      onLocked()
+      return true
+    } catch (err) {
+      if (err && err.code === 'vault-locked') {
+        forgetLocalFile(vaultId)
+        onLocked()
+        return true
+      }
+      lastActivityRef.current = Date.now()
+      handleError(err)
+      return false
+    }
+  }, [vaultId, notify, tt, onLocked, handleError])
+
   async function reloadFromDisk() {
     const confirmed = await askConfirm({
       title: tt('settings.reload'),
@@ -1014,8 +1171,18 @@ function VaultWorkspace({
     : (groupDetailsOpen && selectedTreeNode ? ' dsh-kdbx-show-group-detail' : '')}`
 
   return (
-    <div className={panelClass}>
-      <aside className="dsh-kdbx-sidebar dsh-kdbx-filesidebar">
+    <>
+      <AutoLockBar
+        tt={tt}
+        minutes={config?.autoLockMinutes}
+        editorDirty={editorDirty}
+        lastActivityRef={lastActivityRef}
+        busy={busy}
+        onLockNow={() => void lockNow()}
+        onAutoLock={autoLockNow}
+      />
+      <div className={panelClass}>
+        <aside className="dsh-kdbx-sidebar dsh-kdbx-filesidebar">
         {sidebarHeader}
       </aside>
       <aside className="dsh-kdbx-sidebar dsh-kdbx-entrysidebar">
@@ -1169,15 +1336,6 @@ function VaultWorkspace({
               >
                 <Icon name="settings" size={14} />
                 <span className="dsh-kdbx-suppress-mobile">{tt('toolbar.settings')}</span>
-              </button>
-              <button
-                type="button"
-                className="dsh-kdbx-btn"
-                title={tt('toolbar.lock')}
-                disabled={busy}
-                onClick={() => void lockNow()}
-              >
-                <Icon name="lock" size={14} /> {tt('toolbar.lock')}
               </button>
             </div>
             <div className="dsh-kdbx-mainbar-entry-actions">
@@ -1370,8 +1528,9 @@ function VaultWorkspace({
         />
       ) : null}
 
-      {confirmDialog}
-    </div>
+        {confirmDialog}
+      </div>
+    </>
   )
 }
 
