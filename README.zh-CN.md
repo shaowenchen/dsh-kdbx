@@ -43,7 +43,23 @@
 
 ## 安装
 
-在 **Plugins → Add plugin** 中把本目录作为本地 bundle 安装。通过 DSH API 时，把绝对目录传给 `plugin_manager` 的 `install_bundle`。
+从 GitHub 仓库安装（推荐；本地 `link:` / `file:` 目录安装已废弃）：
+
+```sh
+dsh plugin --profile web add github:shaowenchen/dsh-kdbx
+```
+
+也可以在 **Plugins → Add plugin** 中填写 `github:shaowenchen/dsh-kdbx`。
+
+### 升级
+
+```sh
+dsh plugin --profile web update dsh-kdbx
+# 或重新安装 GitHub 源：
+dsh plugin --profile web add github:shaowenchen/dsh-kdbx
+```
+
+本地迭代流程：在本地仓库改完后先 commit 并 `git push` 到 GitHub 的 `shaowenchen/dsh-kdbx`，再执行上面的命令从 GitHub 安装/更新 profile。不要再在 Web profile 中使用指向本地仓库的 `link:` / `file:` 依赖；profile 依赖变更后按提示重启 `dsh web`。
 
 [`cordis.patch.yml`](cordis.patch.yml) 会插入 `dsh-kdbx` 行并注册：
 

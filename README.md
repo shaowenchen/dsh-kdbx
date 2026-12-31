@@ -88,9 +88,28 @@ Unlock a `.kdbx` file in the panel, then view, search, and edit entries. TOTP co
 
 ## Install
 
-From **Plugins → Add plugin**, install this directory as a local bundle. When
-using the DSH API, pass the absolute directory to `plugin_manager` with
-`action: install_bundle`.
+Install from the GitHub repository (recommended; local `link:` / `file:`
+directory installs are deprecated):
+
+```sh
+dsh plugin --profile web add github:shaowenchen/dsh-kdbx
+```
+
+Or open **Plugins → Add plugin** and enter `github:shaowenchen/dsh-kdbx`.
+
+### Upgrade
+
+```sh
+dsh plugin --profile web update dsh-kdbx
+# or re-add the GitHub source:
+dsh plugin --profile web add github:shaowenchen/dsh-kdbx
+```
+
+Local development workflow: make changes in the local checkout, commit and
+`git push` to `shaowenchen/dsh-kdbx` on GitHub, then install or update the
+profile from GitHub with the commands above. Do not keep a Web profile
+dependency pointing at the local checkout with `link:` or `file:`; restart
+`dsh web` after the profile dependency changes when prompted.
 
 The bundle's [`cordis.patch.yml`](cordis.patch.yml) inserts the `dsh-kdbx` row
 and registers:
