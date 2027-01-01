@@ -267,6 +267,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  confirmTitle,
   danger = false,
   onConfirm,
   onCancel,
@@ -284,6 +285,8 @@ export function ConfirmDialog({
           <button
             type="button"
             className={`dsh-kdbx-btn ${danger ? 'dsh-kdbx-btn-danger' : 'dsh-kdbx-btn-primary'}`}
+            title={confirmTitle || confirmLabel || tt('common.confirm')}
+            aria-label={confirmTitle || confirmLabel || tt('common.confirm')}
             onClick={onConfirm}
           >
             {confirmLabel || tt('common.confirm')}
@@ -367,6 +370,7 @@ export function FileChoice({
   onChoose,
   onClear,
   chooseLabel,
+  chooseTitle,
   hint,
   prominent = false,
   disabled = false,
@@ -408,6 +412,8 @@ export function FileChoice({
           type="button"
           className={`dsh-kdbx-file-choose${prominent ? ' dsh-kdbx-file-choose-prominent' : ''}`}
           disabled={disabled}
+          title={chooseTitle || chooseLabel}
+          aria-label={chooseTitle || chooseLabel}
           onClick={onChoose}
         >
           <Icon name="folder" size={17} />

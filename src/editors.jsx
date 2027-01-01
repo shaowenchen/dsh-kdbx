@@ -322,7 +322,8 @@ export function EntryEditor({
         : (!recycleAvailable
           ? tt('entry.deleteNoRecycleConfirm', { title })
           : tt('entry.deleteConfirm', { title })),
-      confirmLabel: permanentDelete ? tt('entry.deletePermanently') : tt('common.delete'),
+      confirmLabel: tt('common.delete'),
+      confirmTitle: permanentDelete ? tt('entry.deletePermanently') : tt('entry.delete'),
       danger: true,
     })
     if (!confirmed) return
@@ -496,8 +497,14 @@ export function EntryEditor({
     <div className="dsh-kdbx-detail-body">
       <div className="dsh-kdbx-detail-top">
         {onBackToList ? (
-          <button type="button" className="dsh-kdbx-btn dsh-kdbx-mobile-back" onClick={onBackToList}>
-            <Icon name="back" size={15} /> {tt('entry.mobileBack')}
+          <button
+            type="button"
+            className="dsh-kdbx-btn dsh-kdbx-mobile-back"
+            title={tt('entry.mobileBack')}
+            aria-label={tt('entry.mobileBack')}
+            onClick={onBackToList}
+          >
+            <Icon name="back" size={15} /> {tt('common.back')}
           </button>
         ) : null}
         <div className="dsh-kdbx-detail-heading">
@@ -605,8 +612,14 @@ export function EntryEditor({
         <div className="dsh-kdbx-section">
           <div className="dsh-kdbx-section-title">
             <span>{tt('entry.customFields')}</span>
-            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" onClick={addCustomField}>
-              <Icon name="plus" size={13} /> {tt('entry.addField')}
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small"
+              title={tt('entry.addField')}
+              aria-label={tt('entry.addField')}
+              onClick={addCustomField}
+            >
+              <Icon name="plus" size={13} /> {tt('common.add')}
             </button>
           </div>
           {draft.customFields.length === 0 ? (
@@ -753,9 +766,11 @@ export function EntryEditor({
               type="button"
               className="dsh-kdbx-btn dsh-kdbx-btn-small"
               disabled={attachmentBusy}
+              title={tt('entry.addAttachment')}
+              aria-label={tt('entry.addAttachment')}
               onClick={() => fileInputRef.current?.click()}
             >
-              {attachmentBusy ? <Spinner label={tt('entry.uploading')} /> : <><Icon name="upload" size={13} /> {tt('entry.addAttachment')}</>}
+              {attachmentBusy ? <Spinner label={tt('entry.uploading')} /> : <><Icon name="upload" size={13} /> {tt('common.attach')}</>}
             </button>
             <input
               ref={fileInputRef}
@@ -805,8 +820,14 @@ export function EntryEditor({
         <section className="dsh-kdbx-section">
           <div className="dsh-kdbx-section-title">
             <span><Icon name="clock" size={14} /> {tt('entry.history')}</span>
-            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-small" onClick={toggleHistory}>
-              {historyOpen ? tt('common.close') : tt('entry.historyLoad')}
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small"
+              title={historyOpen ? tt('common.close') : tt('entry.historyLoad')}
+              aria-label={historyOpen ? tt('common.close') : tt('entry.historyLoad')}
+              onClick={toggleHistory}
+            >
+              {historyOpen ? tt('common.close') : tt('entry.history')}
             </button>
           </div>
           {historyOpen ? (
@@ -841,13 +862,27 @@ export function EntryEditor({
       <div className="dsh-kdbx-detail-footer">
         <div className="dsh-kdbx-detail-footer-left">
           {inTrash ? (
-            <button type="button" className="dsh-kdbx-btn" disabled={saving} onClick={() => void restoreEntry()}>
-              <Icon name="unlock" size={14} /> {tt('entry.restore')}
+            <button
+              type="button"
+              className="dsh-kdbx-btn"
+              disabled={saving}
+              title={tt('entry.restore')}
+              aria-label={tt('entry.restore')}
+              onClick={() => void restoreEntry()}
+            >
+              <Icon name="unlock" size={14} /> {tt('common.restore')}
             </button>
           ) : null}
         </div>
-        <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={saving} onClick={() => void save()}>
-          {saving ? <Spinner label={tt('entry.saving')} /> : <><Icon name="save" size={14} /> {tt('entry.save')}</>}
+        <button
+          type="button"
+          className="dsh-kdbx-btn dsh-kdbx-btn-primary"
+          disabled={saving}
+          title={tt('entry.save')}
+          aria-label={tt('entry.save')}
+          onClick={() => void save()}
+        >
+          {saving ? <Spinner label={tt('entry.saving')} /> : <><Icon name="save" size={14} /> {tt('common.save')}</>}
         </button>
       </div>
       {confirmDialog}
@@ -938,7 +973,8 @@ export function GroupDetails({
         : (!recycleAvailable
           ? tt('group.deleteNoRecycleConfirm', { name })
           : tt('group.deleteConfirm', { name })),
-      confirmLabel: permanentDelete ? tt('group.deletePermanently') : tt('common.delete'),
+      confirmLabel: tt('common.delete'),
+      confirmTitle: permanentDelete ? tt('group.deletePermanently') : tt('group.delete'),
       danger: true,
     })
     if (!confirmed) return
@@ -977,7 +1013,8 @@ export function GroupDetails({
     const confirmed = await askConfirm({
       title: tt('group.emptyRecycle'),
       message: tt('group.emptyRecycleConfirm'),
-      confirmLabel: tt('group.emptyRecycle'),
+      confirmLabel: tt('common.empty'),
+      confirmTitle: tt('group.emptyRecycle'),
       danger: true,
     })
     if (!confirmed) return
@@ -1002,8 +1039,14 @@ export function GroupDetails({
     <div className="dsh-kdbx-detail-body">
       <div className="dsh-kdbx-detail-top">
         {onBackToList ? (
-          <button type="button" className="dsh-kdbx-btn dsh-kdbx-mobile-back" onClick={onBackToList}>
-            <Icon name="back" size={15} /> {tt('entry.mobileBack')}
+          <button
+            type="button"
+            className="dsh-kdbx-btn dsh-kdbx-mobile-back"
+            title={tt('entry.mobileBack')}
+            aria-label={tt('entry.mobileBack')}
+            onClick={onBackToList}
+          >
+            <Icon name="back" size={15} /> {tt('common.back')}
           </button>
         ) : null}
         <div className="dsh-kdbx-detail-heading">
@@ -1063,23 +1106,51 @@ export function GroupDetails({
       <div className="dsh-kdbx-detail-footer">
         <div className="dsh-kdbx-detail-footer-left">
           {inTrash ? (
-            <button type="button" className="dsh-kdbx-btn" disabled={saving} onClick={() => void restoreGroup()}>
-              <Icon name="unlock" size={14} /> {tt('group.restore')}
+            <button
+              type="button"
+              className="dsh-kdbx-btn"
+              disabled={saving}
+              title={tt('group.restore')}
+              aria-label={tt('group.restore')}
+              onClick={() => void restoreGroup()}
+            >
+              <Icon name="unlock" size={14} /> {tt('common.restore')}
             </button>
           ) : null}
           {isRecycle ? (
-            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-danger" disabled={saving} onClick={() => void emptyRecycleBin()}>
-              <Icon name="trash" size={14} /> {tt('group.emptyRecycle')}
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-danger"
+              disabled={saving}
+              title={tt('group.emptyRecycle')}
+              aria-label={tt('group.emptyRecycle')}
+              onClick={() => void emptyRecycleBin()}
+            >
+              <Icon name="trash" size={14} /> {tt('common.empty')}
             </button>
           ) : null}
           {!isRoot && !isRecycle ? (
-            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-danger" disabled={saving} onClick={() => void deleteGroup()}>
-              <Icon name="trash" size={14} /> {permanentDelete ? tt('group.deletePermanently') : tt('group.delete')}
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-danger"
+              disabled={saving}
+              title={permanentDelete ? tt('group.deletePermanently') : tt('group.delete')}
+              aria-label={permanentDelete ? tt('group.deletePermanently') : tt('group.delete')}
+              onClick={() => void deleteGroup()}
+            >
+              <Icon name="trash" size={14} /> {tt('common.delete')}
             </button>
           ) : null}
         </div>
-        <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={saving} onClick={() => void saveGroup()}>
-          {saving ? <Spinner label={tt('common.saving')} /> : <><Icon name="save" size={14} /> {tt('group.save')}</>}
+        <button
+          type="button"
+          className="dsh-kdbx-btn dsh-kdbx-btn-primary"
+          disabled={saving}
+          title={tt('group.save')}
+          aria-label={tt('group.save')}
+          onClick={() => void saveGroup()}
+        >
+          {saving ? <Spinner label={tt('common.saving')} /> : <><Icon name="save" size={14} /> {tt('common.save')}</>}
         </button>
       </div>
       {confirmDialog}
@@ -1244,8 +1315,15 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
             <Icon name="copy" size={14} /> {tt('common.copy')}
           </button>
           {typeof onUse === 'function' ? (
-            <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={!resultReady} onClick={() => void useResult()}>
-              {tt('gen.use')}
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-primary"
+              disabled={!resultReady}
+              title={tt('gen.use')}
+              aria-label={tt('gen.use')}
+              onClick={() => void useResult()}
+            >
+              {tt('common.use')}
             </button>
           ) : null}
         </>
@@ -1256,15 +1334,19 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
           type="button"
           role="tab"
           aria-selected={options.mode === 'password'}
+          title={tt('gen.modePassword')}
+          aria-label={tt('gen.modePassword')}
           className={`dsh-kdbx-tab${options.mode === 'password' ? ' dsh-kdbx-tab-active' : ''}`}
           onClick={() => setOption('mode', 'password')}
         >
-          {tt('gen.modePassword')}
+          {tt('gen.modePasswordShort')}
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={options.mode === 'passphrase'}
+          title={tt('gen.modePassphrase')}
+          aria-label={tt('gen.modePassphrase')}
           className={`dsh-kdbx-tab${options.mode === 'passphrase' ? ' dsh-kdbx-tab-active' : ''}`}
           onClick={() => setOption('mode', 'passphrase')}
         >
@@ -1281,6 +1363,8 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
               type="button"
               className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-generator-again"
               disabled={busy}
+              title={tt('gen.anotherTitle')}
+              aria-label={tt('gen.anotherTitle')}
               onClick={regenerate}
             >
               <Icon name="refresh" size={12} /> {tt('gen.another')}
@@ -1317,11 +1401,11 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
             onChange={(value) => setOption('length', value)}
           />
           <div className="dsh-kdbx-check-grid">
-            <Switch label={tt('gen.lowercase')} checked={options.lowercase} onChange={(value) => setOption('lowercase', value)} />
-            <Switch label={tt('gen.uppercase')} checked={options.uppercase} onChange={(value) => setOption('uppercase', value)} />
-            <Switch label={tt('gen.digits')} checked={options.digits} onChange={(value) => setOption('digits', value)} />
-            <Switch label={tt('gen.symbols')} checked={options.symbols} onChange={(value) => setOption('symbols', value)} />
-            <Switch label={tt('gen.excludeAmbiguous')} checked={options.excludeAmbiguous} onChange={(value) => setOption('excludeAmbiguous', value)} />
+            <Switch label={tt('gen.lowercaseShort')} title={tt('gen.lowercase')} checked={options.lowercase} onChange={(value) => setOption('lowercase', value)} />
+            <Switch label={tt('gen.uppercaseShort')} title={tt('gen.uppercase')} checked={options.uppercase} onChange={(value) => setOption('uppercase', value)} />
+            <Switch label={tt('gen.digits')} title={tt('gen.digits')} checked={options.digits} onChange={(value) => setOption('digits', value)} />
+            <Switch label={tt('gen.symbols')} title={tt('gen.symbols')} checked={options.symbols} onChange={(value) => setOption('symbols', value)} />
+            <Switch label={tt('gen.excludeAmbiguousShort')} title={tt('gen.excludeAmbiguous')} checked={options.excludeAmbiguous} onChange={(value) => setOption('excludeAmbiguous', value)} />
           </div>
         </>
       ) : (
@@ -1344,8 +1428,8 @@ export function GeneratorDialog({ tt, onClose, onUse, notify }) {
             </Field>
           </div>
           <div className="dsh-kdbx-check-grid">
-            <Switch label={tt('gen.capitalize')} checked={options.capitalize} onChange={(value) => setOption('capitalize', value)} />
-            <Switch label={tt('gen.includeNumber')} checked={options.includeNumber} onChange={(value) => setOption('includeNumber', value)} />
+            <Switch label={tt('gen.capitalizeShort')} title={tt('gen.capitalize')} checked={options.capitalize} onChange={(value) => setOption('capitalize', value)} />
+            <Switch label={tt('gen.includeNumberShort')} title={tt('gen.includeNumber')} checked={options.includeNumber} onChange={(value) => setOption('includeNumber', value)} />
           </div>
         </>
       )}
@@ -1731,6 +1815,8 @@ export function VaultSettingsDialog({
               type="button"
               className="dsh-kdbx-btn dsh-kdbx-btn-danger"
               disabled={busy}
+              title={pending.confirmTitle || pending.confirmLabel}
+              aria-label={pending.confirmTitle || pending.confirmLabel}
               onClick={() => void pending.run()}
             >
               {pending.confirmLabel}
@@ -1787,13 +1873,13 @@ export function VaultSettingsDialog({
           </Field>
         </div>
         <div className="dsh-kdbx-check-grid">
-          <label className="dsh-kdbx-check">
+          <label className="dsh-kdbx-check" title={tt('settings.removePassword')}>
             <input type="checkbox" checked={removePassword} onChange={(event) => setRemovePassword(event.target.checked)} />
-            <span>{tt('settings.removePassword')}</span>
+            <span>{tt('settings.removePasswordShort')}</span>
           </label>
-          <label className="dsh-kdbx-check">
+          <label className="dsh-kdbx-check" title={tt('settings.removeKeyFile')}>
             <input type="checkbox" checked={removeKeyFile} onChange={(event) => setRemoveKeyFile(event.target.checked)} />
-            <span>{tt('settings.removeKeyFile')}</span>
+            <span>{tt('settings.removeKeyFileShort')}</span>
           </label>
         </div>
         {generateKeyFile ? (
@@ -1815,7 +1901,8 @@ export function VaultSettingsDialog({
               detail={tt('local.deviceFile')}
               onChoose={() => void chooseNewKeyFile()}
               onClear={keyTarget ? () => setKeyTarget(null) : undefined}
-              chooseLabel={tt('panel.chooseKeyFileTarget')}
+              chooseLabel={tt('common.choose')}
+              chooseTitle={tt('panel.chooseKeyFileTarget')}
               hint={keyTarget ? undefined : tt('panel.keyFileSaveHint')}
               disabled={busy}
             />
@@ -1828,19 +1915,27 @@ export function VaultSettingsDialog({
             detail={tt('local.deviceFile')}
             onChoose={() => void chooseNewKeyFile()}
             onClear={newKeyFile ? () => setNewKeyFile(null) : undefined}
-            chooseLabel={tt('panel.chooseKeyFile')}
+            chooseLabel={tt('common.choose')}
+            chooseTitle={tt('panel.chooseKeyFile')}
             disabled={busy}
           />
         )}
         <div className="dsh-kdbx-check-grid">
-          <label className="dsh-kdbx-check">
+          <label className="dsh-kdbx-check" title={tt('settings.generateKeyFile')}>
             <input type="checkbox" checked={generateKeyFile} onChange={(event) => toggleGenerateKeyFile(event.target.checked)} />
-            <span>{tt('settings.generateKeyFile')}</span>
+            <span>{tt('common.generate')}</span>
           </label>
         </div>
         <div className="dsh-kdbx-field-hint">{tt('settings.credentialsHint')}</div>
-        <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={busy} onClick={() => void applyCredentials()}>
-          {busy ? <Spinner label={tt('common.saving')} /> : tt('settings.applyCredentials')}
+        <button
+          type="button"
+          className="dsh-kdbx-btn dsh-kdbx-btn-primary"
+          disabled={busy}
+          title={tt('settings.applyCredentials')}
+          aria-label={tt('settings.applyCredentials')}
+          onClick={() => void applyCredentials()}
+        >
+          {busy ? <Spinner label={tt('common.saving')} /> : tt('common.update')}
         </button>
       </section>
 
@@ -1872,17 +1967,21 @@ export function VaultSettingsDialog({
             type="button"
             className="dsh-kdbx-btn"
             disabled={busy || version === (info.version?.major || 4)}
+            title={tt('settings.applyVersion')}
+            aria-label={tt('settings.applyVersion')}
             onClick={() => void run('setVersion', { version }, { successKey: 'settings.versionSuccess' })}
           >
-            {tt('settings.applyVersion')}
+            {tt('common.apply')}
           </button>
           <button
             type="button"
             className="dsh-kdbx-btn"
             disabled={busy || kdbx3 || kdf === kdfSelection(info.kdf?.algorithm)}
+            title={tt('settings.applyKdf')}
+            aria-label={tt('settings.applyKdf')}
             onClick={() => void run('setKdf', { kdf }, { successKey: 'settings.kdfSuccess' })}
           >
-            {tt('settings.applyKdf')}
+            {tt('common.apply')}
           </button>
         </div>
       </section>
@@ -1895,35 +1994,41 @@ export function VaultSettingsDialog({
             type="button"
             className="dsh-kdbx-btn"
             disabled={busy}
+            title={tt('settings.cleanup')}
+            aria-label={tt('settings.cleanup')}
             onClick={() => setPending({
               message: tt('settings.confirmCleanup'),
               confirmLabel: tt('settings.confirm'),
               run: () => run('cleanup', {}, { successKey: 'settings.cleanupSuccess' }),
             })}
           >
-            {tt('settings.cleanup')}
+            {tt('common.cleanup')}
           </button>
           {isRecycle ? (
             <button
               type="button"
               className="dsh-kdbx-btn dsh-kdbx-btn-danger"
               disabled={busy}
+              title={tt('settings.emptyRecycle')}
+              aria-label={tt('settings.emptyRecycle')}
               onClick={() => setPending({
                 message: tt('settings.confirmEmpty'),
                 confirmLabel: tt('settings.confirm'),
                 run: () => run('emptyRecycleBin', {}, { save: true, successKey: 'settings.emptySuccess', reloadView: true }),
               })}
             >
-              {tt('settings.emptyRecycle')}
+              {tt('common.empty')}
             </button>
           ) : (
             <button
               type="button"
               className="dsh-kdbx-btn"
               disabled={busy}
+              title={tt('settings.createRecycle')}
+              aria-label={tt('settings.createRecycle')}
               onClick={() => void run('createRecycleBin', {}, { save: true, successKey: 'settings.createRecycleSuccess' })}
             >
-              {tt('settings.createRecycle')}
+              {tt('common.create')}
             </button>
           )}
         </div>
@@ -1933,13 +2038,15 @@ export function VaultSettingsDialog({
             type="button"
             className="dsh-kdbx-btn"
             disabled={busy}
+            title={tt('settings.reload')}
+            aria-label={tt('settings.reload')}
             onClick={() => setPending({
               message: tt('settings.confirmReload'),
               confirmLabel: tt('settings.confirm'),
               run: () => reloadFromDisk(),
             })}
           >
-            <Icon name="refresh" size={14} /> {tt('settings.reload')}
+            <Icon name="refresh" size={14} /> {tt('common.reload')}
           </button>
         </div>
         <div className="dsh-kdbx-muted">{tt('settings.forgetCredentialHint')}</div>
@@ -1948,13 +2055,15 @@ export function VaultSettingsDialog({
             type="button"
             className="dsh-kdbx-btn"
             disabled={busy || !info.savedCredential}
+            title={tt('settings.forgetCredential')}
+            aria-label={tt('settings.forgetCredential')}
             onClick={() => setPending({
               message: tt('settings.confirmForget'),
               confirmLabel: tt('settings.confirm'),
               run: () => forgetCredential(),
             })}
           >
-            {tt('settings.forgetCredential')}
+            {tt('common.remove')}
           </button>
         </div>
       </section>
@@ -1969,7 +2078,8 @@ export function VaultSettingsDialog({
           detail={tt('local.deviceFile')}
           onChoose={() => void chooseMergeFile()}
           onClear={mergeFile ? () => setMergeFile(null) : undefined}
-          chooseLabel={tt('settings.mergePath')}
+          chooseLabel={tt('common.choose')}
+          chooseTitle={tt('settings.mergePath')}
           disabled={busy}
         />
         <div className="dsh-kdbx-form-grid">
@@ -1983,12 +2093,20 @@ export function VaultSettingsDialog({
             detail={tt('local.deviceFile')}
             onChoose={() => void chooseMergeKeyFile()}
             onClear={mergeKeyFile ? () => setMergeKeyFile(null) : undefined}
-            chooseLabel={tt('panel.chooseKeyFile')}
+            chooseLabel={tt('common.choose')}
+            chooseTitle={tt('panel.chooseKeyFile')}
             disabled={busy}
           />
         </div>
-        <button type="button" className="dsh-kdbx-btn dsh-kdbx-btn-primary" disabled={busy} onClick={() => void merge()}>
-          {tt('settings.mergeButton')}
+        <button
+          type="button"
+          className="dsh-kdbx-btn dsh-kdbx-btn-primary"
+          disabled={busy}
+          title={tt('settings.mergeButton')}
+          aria-label={tt('settings.mergeButton')}
+          onClick={() => void merge()}
+        >
+          {tt('common.merge')}
         </button>
       </section>
     </Modal>

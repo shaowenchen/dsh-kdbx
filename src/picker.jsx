@@ -147,13 +147,13 @@ export function FileBrowserDialog({ tt, options, onPick, onClose }) {
           <Icon name="arrowUp" size={14} /> {tt('file.up')}
         </button>
         {filter === 'kdbx' ? (
-          <label className="dsh-kdbx-check">
+          <label className="dsh-kdbx-check" title={tt('file.showAll')}>
             <input
               type="checkbox"
               checked={showAll}
               onChange={(event) => setShowAll(event.target.checked)}
             />
-            <span>{tt('file.showAll')}</span>
+            <span>{tt('common.all')}</span>
           </label>
         ) : null}
       </div>
