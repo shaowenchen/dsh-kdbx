@@ -51,11 +51,11 @@ function useNarrowLayout() {
   const [narrow, setNarrow] = useState(() => (
     typeof window !== 'undefined'
     && typeof window.matchMedia === 'function'
-    && window.matchMedia('(max-width: 900px)').matches
+    && window.matchMedia('(max-width: 1150px)').matches
   ))
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
-    const query = window.matchMedia('(max-width: 900px)')
+    const query = window.matchMedia('(max-width: 1150px)')
     const onChange = () => setNarrow(query.matches)
     query.addEventListener?.('change', onChange)
     return () => query.removeEventListener?.('change', onChange)
@@ -1182,6 +1182,97 @@ function VaultWorkspace({
     ? ' dsh-kdbx-has-detail'
     : (groupDetailsOpen && selectedTreeNode ? ' dsh-kdbx-show-group-detail' : '')}`
 
+  const vaultBanners = (
+    <>
+      {error ? (
+        <div className="dsh-kdbx-banner dsh-kdbx-banner-error" role="alert">
+          <Icon name="warning" size={15} />
+          <span>{error.message}</span>
+          {error.code === 'file-changed' ? (
+            <>
+              <button
+                type="button"
+                className="dsh-kdbx-btn dsh-kdbx-btn-small"
+                disabled={busy}
+                title={tt('toolbar.forceSave')}
+                aria-label={tt('toolbar.forceSave')}
+                onClick={() => void saveNow(true)}
+              >
+                {tt('common.overwrite')}
+              </button>
+              <button
+                type="button"
+                className="dsh-kdbx-btn dsh-kdbx-btn-small"
+                disabled={busy}
+                title={tt('toolbar.reload')}
+                aria-label={tt('toolbar.reload')}
+                onClick={() => void reloadFromDisk()}
+              >
+                {tt('common.reload')}
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className="dsh-kdbx-icon-btn"
+            title={tt('common.dismiss')}
+            aria-label={tt('common.dismiss')}
+            onClick={() => setError(null)}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      ) : null}
+      {localFile && localFile.lastError ? (
+        <div className="dsh-kdbx-banner dsh-kdbx-banner-error" role="alert">
+          <Icon name="warning" size={15} />
+          <span>{describeError(tt, localFile.lastError)}</span>
+          <button
+            type="button"
+            className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-accent"
+            disabled={busy}
+            title={tt('toolbar.downloadCopy')}
+            aria-label={tt('toolbar.downloadCopy')}
+            onClick={() => void downloadCopyNow()}
+          >
+            {tt('common.download')}
+          </button>
+          <button
+            type="button"
+            className="dsh-kdbx-btn dsh-kdbx-btn-small"
+            disabled={busy}
+            title={tt('toolbar.saveToDevice')}
+            aria-label={tt('toolbar.saveToDevice')}
+            onClick={() => void saveToDeviceNow()}
+          >
+            {tt('common.export')}
+          </button>
+        </div>
+      ) : localFile && localFile.needsDownload ? (
+        <div className="dsh-kdbx-banner" role="status">
+          <Icon name="info" size={15} />
+          <span>{tt('toolbar.unsavedToDevice')}</span>
+          <button
+            type="button"
+            className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-accent"
+            disabled={busy}
+            title={tt('toolbar.saveToDevice')}
+            aria-label={tt('toolbar.saveToDevice')}
+            onClick={() => void saveToDeviceNow()}
+          >
+            {tt('common.export')}
+          </button>
+        </div>
+      ) : null}
+      {editorDirty ? (
+        <div className="dsh-kdbx-banner" role="status">
+          <Icon name="info" size={15} />
+          <span>{tt('toolbar.unsavedBanner')}</span>
+        </div>
+      ) : null}
+    </>
+  )
+
   return (
     <>
       <AutoLockBar
@@ -1198,6 +1289,7 @@ function VaultWorkspace({
         {sidebarHeader}
       </aside>
       <aside className="dsh-kdbx-sidebar dsh-kdbx-entrysidebar">
+        <div className="dsh-kdbx-mobile-banners">{vaultBanners}</div>
         <section className="dsh-kdbx-listpane" aria-label={tt('panel.title')}>
           <div className="dsh-kdbx-list-head">
             <select
@@ -1376,92 +1468,7 @@ function VaultWorkspace({
           </div>
         </div>
 
-        {error ? (
-          <div className="dsh-kdbx-banner dsh-kdbx-banner-error" role="alert">
-            <Icon name="warning" size={15} />
-            <span>{error.message}</span>
-            {error.code === 'file-changed' ? (
-              <>
-                <button
-                  type="button"
-                  className="dsh-kdbx-btn dsh-kdbx-btn-small"
-                  disabled={busy}
-                  title={tt('toolbar.forceSave')}
-                  aria-label={tt('toolbar.forceSave')}
-                  onClick={() => void saveNow(true)}
-                >
-                  {tt('common.overwrite')}
-                </button>
-                <button
-                  type="button"
-                  className="dsh-kdbx-btn dsh-kdbx-btn-small"
-                  disabled={busy}
-                  title={tt('toolbar.reload')}
-                  aria-label={tt('toolbar.reload')}
-                  onClick={() => void reloadFromDisk()}
-                >
-                  {tt('common.reload')}
-                </button>
-              </>
-            ) : null}
-            <button
-              type="button"
-              className="dsh-kdbx-icon-btn"
-              title={tt('common.dismiss')}
-              aria-label={tt('common.dismiss')}
-              onClick={() => setError(null)}
-            >
-              <Icon name="close" size={14} />
-            </button>
-          </div>
-        ) : null}
-        {localFile && localFile.lastError ? (
-          <div className="dsh-kdbx-banner dsh-kdbx-banner-error" role="alert">
-            <Icon name="warning" size={15} />
-            <span>{describeError(tt, localFile.lastError)}</span>
-            <button
-              type="button"
-              className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-accent"
-              disabled={busy}
-              title={tt('toolbar.downloadCopy')}
-              aria-label={tt('toolbar.downloadCopy')}
-              onClick={() => void downloadCopyNow()}
-            >
-              {tt('common.download')}
-            </button>
-            <button
-              type="button"
-              className="dsh-kdbx-btn dsh-kdbx-btn-small"
-              disabled={busy}
-              title={tt('toolbar.saveToDevice')}
-              aria-label={tt('toolbar.saveToDevice')}
-              onClick={() => void saveToDeviceNow()}
-            >
-              {tt('common.export')}
-            </button>
-          </div>
-        ) : localFile && localFile.needsDownload ? (
-          <div className="dsh-kdbx-banner" role="status">
-            <Icon name="info" size={15} />
-            <span>{tt('toolbar.unsavedToDevice')}</span>
-            <button
-              type="button"
-              className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-btn-accent"
-              disabled={busy}
-              title={tt('toolbar.saveToDevice')}
-              aria-label={tt('toolbar.saveToDevice')}
-              onClick={() => void saveToDeviceNow()}
-            >
-              {tt('common.export')}
-            </button>
-          </div>
-        ) : null}
-        {editorDirty ? (
-          <div className="dsh-kdbx-banner" role="status">
-            <Icon name="info" size={15} />
-            <span>{tt('toolbar.unsavedBanner')}</span>
-          </div>
-        ) : null}
+        {vaultBanners}
 
         <section className="dsh-kdbx-detail" aria-label={entry ? entryDisplayTitle(tt, entry) : tt('group.title')}>
           {entryLoading && !entry ? (
@@ -1608,6 +1615,7 @@ function KdbxApp({ tt }) {
   const [showCreate, setShowCreate] = useState(false)
   const [showPluginSettings, setShowPluginSettings] = useState(false)
   const [fileMenu, setFileMenu] = useState(null)
+  const [mobileFilesOpen, setMobileFilesOpen] = useState(false)
   const [askConfirm, confirmDialog] = useConfirm(tt)
   const toastTimer = useRef(null)
   const draftGuardRef = useRef(null)
@@ -1635,6 +1643,25 @@ function KdbxApp({ tt }) {
 
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
+  }, [])
+
+  useEffect(() => {
+    if (!mobileFilesOpen) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') setMobileFilesOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileFilesOpen])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const query = window.matchMedia('(max-width: 1150px)')
+    const onChange = () => {
+      if (!query.matches) setMobileFilesOpen(false)
+    }
+    query.addEventListener?.('change', onChange)
+    return () => query.removeEventListener?.('change', onChange)
   }, [])
 
   const loadStatus = useCallback(async () => {
@@ -2125,7 +2152,10 @@ function KdbxApp({ tt }) {
                 type="button"
                 className="dsh-kdbx-file-row"
                 title={file.path}
-                onClick={() => void handleSelectValue(open ? `open:${open.id}` : `host:${file.path}`)}
+                onClick={() => {
+                  setMobileFilesOpen(false)
+                  void handleSelectValue(open ? `open:${open.id}` : `host:${file.path}`)
+                }}
               >
                 <Icon name={open ? 'unlock' : 'file'} size={13} />
                 <span className="dsh-kdbx-file-row-name">{label}</span>
@@ -2158,6 +2188,17 @@ function KdbxApp({ tt }) {
             <span className="dsh-kdbx-global-title">{tt('panel.title')}</span>
           </div>
           <div className="dsh-kdbx-global-actions">
+            <button
+              type="button"
+              className="dsh-kdbx-btn dsh-kdbx-btn-small dsh-kdbx-mobile-only dsh-kdbx-mobile-files-toggle"
+              title={tt('files.menuTitle')}
+              aria-label={tt('files.menuTitle')}
+              aria-expanded={mobileFilesOpen ? 'true' : 'false'}
+              aria-controls="dsh-kdbx-mobile-files"
+              onClick={() => setMobileFilesOpen((open) => !open)}
+            >
+              <Icon name="folder" size={12} /> {tt('files.menu')}
+            </button>
             <button
               type="button"
               className="dsh-kdbx-btn dsh-kdbx-btn-small"
@@ -2244,6 +2285,37 @@ function KdbxApp({ tt }) {
             </main>
           </div>
         )}
+        {mobileFilesOpen ? (
+          <div
+            className="dsh-kdbx-mobile-drawer-layer"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setMobileFilesOpen(false)
+            }}
+          >
+            <aside
+              id="dsh-kdbx-mobile-files"
+              className="dsh-kdbx-mobile-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label={tt('files.title')}
+            >
+              <div className="dsh-kdbx-mobile-drawer-head">
+                <strong>{tt('files.menu')}</strong>
+                <button
+                  type="button"
+                  className="dsh-kdbx-btn dsh-kdbx-btn-small"
+                  title={tt('common.close')}
+                  aria-label={tt('common.close')}
+                  onClick={() => setMobileFilesOpen(false)}
+                >
+                  <Icon name="close" size={14} /> {tt('common.close')}
+                </button>
+              </div>
+              <div className="dsh-kdbx-mobile-drawer-body">{fileSidebar}</div>
+            </aside>
+          </div>
+        ) : null}
         {downloadPrompt ? (
           <Modal
             title={tt('download.title')}
